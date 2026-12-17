@@ -77,6 +77,8 @@ export interface Application {
   coverNote: string;
   status: 'Pending' | 'Reviewing' | 'Interviewing' | 'Accepted' | 'Rejected';
   appliedAt: string;
+  /** True when this account can manage the listing this application belongs to. */
+  isManagedByMe?: boolean;
 }
 
 export interface CommunityPost {

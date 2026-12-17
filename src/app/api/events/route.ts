@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const auth = await requireAccount(['business_owner', 'resident', 'admin']);
+  const auth = await requireAccount(['student', 'business_owner', 'resident', 'admin']);
   if (isAuthFailure(auth)) return auth.response;
   try {
     const body = await request.json();
@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
       if (error) throw error;
       if (!business || business.owner_id !== auth.context.user.id) return NextResponse.json({ success: false, error: 'Create a place or service listing first, then host an event there.' }, { status: 403 });
       body.businessName = (business.data as { name?: string }).name || body.businessName;
-    } else if (auth.context.profile.role === 'resident') {
+    } else if (auth.context.profile.role === 'resident' || auth.context.profile.role === 'student') {
       body.businessId = `community-${auth.context.user.id}`;
       body.businessName = `${auth.context.profile.display_name} (Community Host)`;
     }

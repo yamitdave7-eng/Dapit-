@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const auth = await requireAccount(['business_owner', 'admin']);
+  const auth = await requireAccount(['student', 'resident', 'business_owner', 'admin']);
   if (isAuthFailure(auth)) return auth.response;
   try {
     const body = await request.json();

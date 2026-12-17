@@ -65,7 +65,7 @@ export const JoinTalentModal: React.FC<JoinTalentModalProps> = ({
             <Users className="w-5 h-5 text-emerald-200" />
             <div>
               <h2 className="text-lg font-bold text-white">Join DAPIT Talent Network</h2>
-              <p className="text-xs text-emerald-100">Showcase your skills to local businesses and employers</p>
+              <p className="text-xs text-emerald-100">Showcase your skills to local businesses and potential clients</p>
             </div>
           </div>
           <button
@@ -79,7 +79,7 @@ export const JoinTalentModal: React.FC<JoinTalentModalProps> = ({
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-[#1b2a22] dark:text-white">
           <p className="rounded-xl bg-[#eef5ee] px-3 py-2 text-xs text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
-            Your account display name and contact details are linked automatically so employers can message you directly.
+            Your account display name and contact details are linked automatically so interested clients can message you directly.
           </p>
 
           <div>

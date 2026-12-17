@@ -45,7 +45,7 @@ export function MarketplaceDiscovery({ businesses, searchQuery, setSearchQuery, 
             <button type="button" onClick={onOpenCreate} className="inline-flex items-center gap-1 font-semibold text-[#1d6b47] hover:underline dark:text-emerald-300">List your business <ArrowRight className="h-3.5 w-3.5" /></button>
             {!isSignedIn && <>
               <span className="hidden h-1 w-1 rounded-full bg-emerald-700 sm:block" />
-              <Link href="/login" className="inline-flex items-center gap-1 font-semibold text-[#1d6b47] hover:underline dark:text-emerald-300">Sign in / Join as Employee or Employer <ArrowRight className="h-3.5 w-3.5" /></Link>
+              <Link href="/login" className="inline-flex items-center gap-1 font-semibold text-[#1d6b47] hover:underline dark:text-emerald-300">Sign in / Join the marketplace <ArrowRight className="h-3.5 w-3.5" /></Link>
             </>}
           </div>
         </div>

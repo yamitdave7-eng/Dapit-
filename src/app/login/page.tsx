@@ -25,9 +25,10 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type { AccountRole } from '@/types/auth';
+import { DapitLogo } from '@/components/DapitLogo';
 
 type Mode = 'signin' | 'signup' | 'recovery';
-type AboutAudience = 'employee' | 'employer' | 'community';
+type AboutAudience = 'customer' | 'provider' | 'community';
 
 const accountOptions: {
   role: Exclude<AccountRole, 'admin'>;
@@ -36,15 +37,15 @@ const accountOptions: {
   icon: typeof UserCheck;
 }[] = [
   {
-    role: 'student',
-    title: 'Employee',
-    subtitle: 'Find jobs, gigs & share your skills',
+    role: 'resident',
+    title: 'Customer / Member',
+    subtitle: 'Discover places, services, events & connect',
     icon: UserCheck,
   },
   {
     role: 'business_owner',
-    title: 'Employer',
-    subtitle: 'Hire talent, list places & host events',
+    title: 'Business / Service Provider',
+    subtitle: 'List your business, services, events, or jobs',
     icon: Building2,
   },
 ];
@@ -58,26 +59,26 @@ const aboutTabs: Record<
     highlights: string[];
   }
 > = {
-  employee: {
-    label: 'For Employees',
-    headline: 'Find flexible work, internships, and local opportunities.',
+  customer: {
+    label: 'For Customers',
+    headline: 'Find places, services, events, and people nearby.',
     summary:
-      'Create a talent profile, bookmark jobs, apply in seconds, and chat directly with local employers.',
+      'Explore local businesses, contact service providers, join events, and discover community activities.',
     highlights: [
-      'One-click job applications with status tracking',
-      'Public skills & portfolio card for local businesses',
-      'Real-time direct messaging with hiring managers',
+      'Browse businesses, services, events, and community posts',
+      'Message providers directly to ask questions or make plans',
+      'Save opportunities and share your own listings too',
     ],
   },
-  employer: {
-    label: 'For Employers',
-    headline: 'Grow your business and hire dependable local talent.',
+  provider: {
+    label: 'For Businesses & Services',
+    headline: 'Put your business, service, or event on the map.',
     summary:
-      'Showcase your shop or service, post openings, host workshops or events, and manage applicants cleanly.',
+      'Create a free listing, share what you offer, connect with customers, and optionally promote your listing.',
     highlights: [
-      'Photo-rich place & service directory listing',
-      'Applicant pipeline review (Pending to Accepted)',
-      'Capacity-managed community event RSVPs',
+      'Add photos, details, hours, and contact information',
+      'Talk with interested customers through DAPIT messages',
+      'Optional demo ad placements; no real payments are collected',
     ],
   },
   community: {
@@ -99,10 +100,10 @@ export default function LoginPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<Exclude<AccountRole, 'admin'>>('student');
+  const [role, setRole] = useState<Exclude<AccountRole, 'admin'>>('resident');
   const [showPassword, setShowPassword] = useState(false);
   const [showAboutPreview, setShowAboutPreview] = useState(false);
-  const [aboutTab, setAboutTab] = useState<AboutAudience>('employee');
+  const [aboutTab, setAboutTab] = useState<AboutAudience>('customer');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -183,10 +184,8 @@ export default function LoginPage() {
   return (
     <main className="auth-page min-h-screen overflow-hidden bg-[#f6f8f5] text-[#1b2a22] dark:bg-[#131c17] dark:text-[#ecf3ee]">
       <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
-        <Link href="/" className="auth-brand group flex items-center rounded-lg py-1" aria-label="Dapit. home">
-          <span className="text-3xl font-black leading-none tracking-[-.075em] text-[#1d6b47] transition-transform duration-200 group-hover:scale-[1.02] dark:text-emerald-300">
-            Dapit<span className="text-emerald-500">.</span>
-          </span>
+        <Link href="/" className="auth-brand group flex items-center rounded-lg py-1 text-[#294510] dark:text-emerald-300" aria-label="DAPIT home">
+          <DapitLogo className="h-10 w-auto transition-transform duration-200 group-hover:scale-[1.02]" />
         </Link>
         <div className="flex items-center gap-2 sm:gap-4">
           <a
@@ -324,7 +323,7 @@ export default function LoginPage() {
             <h2 className="mt-1.5 text-2xl font-semibold tracking-tight">{heading}</h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               {mode === 'signup'
-                ? 'Choose Employee or Employer below to tailor your workspace.'
+                ? 'Start as a customer or community member. Choose the business option only if you want to manage a business or service listing.'
                 : mode === 'recovery'
                 ? 'We’ll email you a secure link to choose a new password.'
                 : 'Sign in to apply, post, message, and manage your workspace.'}
@@ -373,18 +372,7 @@ export default function LoginPage() {
                       );
                     })}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setRole('resident')}
-                    aria-pressed={role === 'resident'}
-                    className={`mt-2 w-full rounded-xl border px-3 py-2 text-center text-xs font-medium transition ${
-                      role === 'resident'
-                        ? 'border-[#1d6b47] bg-[#eef6f0] font-semibold text-[#1d6b47] dark:border-emerald-400 dark:bg-emerald-950/60 dark:text-emerald-200'
-                        : 'border-dashed border-slate-200 text-slate-500 hover:border-emerald-700/30 hover:text-slate-700 dark:border-slate-700 dark:text-slate-400'
-                    }`}
-                  >
-                    Or join as a Community Member (browse, RSVP & connect)
-                  </button>
+                  <p className="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">Every account can browse, contact listings, join community activities, and explore work. You can also be a customer and list a business or service using the same account.</p>
                 </div>
 
                 <label className="block text-sm font-medium">
@@ -462,7 +450,7 @@ export default function LoginPage() {
               {mode === 'signin'
                 ? 'Sign in'
                 : mode === 'signup'
-                ? `Create ${role === 'business_owner' ? 'Employer' : role === 'resident' ? 'Member' : 'Employee'} account`
+                ? `Create ${role === 'business_owner' ? 'Business / Service' : 'Customer / Member'} account`
                 : 'Send reset link'}
             </button>
           </form>
@@ -470,22 +458,22 @@ export default function LoginPage() {
           {mode === 'signin' && (
             <div className="mt-5 rounded-2xl border border-emerald-900/10 bg-[#f6f9f6] p-3.5 dark:border-white/10 dark:bg-[#142019]">
               <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                New to DAPIT? Join as:
+                New to DAPIT? Create a free account:
               </p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => startSignupAs('student')}
+                  onClick={() => startSignupAs('resident')}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-900/15 bg-white px-3 py-2 text-xs font-semibold text-[#1d6b47] hover:bg-emerald-50 dark:border-white/10 dark:bg-[#1b2720] dark:text-emerald-300"
                 >
-                  <UserCheck className="h-3.5 w-3.5" /> Employee
+                  <UserCheck className="h-3.5 w-3.5" /> Customer / Member
                 </button>
                 <button
                   type="button"
                   onClick={() => startSignupAs('business_owner')}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-900/15 bg-white px-3 py-2 text-xs font-semibold text-[#1d6b47] hover:bg-emerald-50 dark:border-white/10 dark:bg-[#1b2720] dark:text-emerald-300"
                 >
-                  <Building2 className="h-3.5 w-3.5" /> Employer
+                  <Building2 className="h-3.5 w-3.5" /> List a business or service
                 </button>
               </div>
             </div>
@@ -560,8 +548,8 @@ export default function LoginPage() {
               Your next opportunity can start close to home.
             </h2>
             <p className="mt-4 text-base leading-7 text-slate-600 dark:text-slate-300">
-              DAPIT brings local discovery and professional connection together—connecting Employees,
-              Employers, and neighbors in one welcoming community marketplace.
+              DAPIT is a community marketplace where customers discover local businesses and services,
+              providers meet new clients, and neighbors share events, opportunities, and recommendations.
             </p>
           </div>
           <div className="mt-9 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -603,19 +591,19 @@ export default function LoginPage() {
             <div>
               <h3 className="text-lg font-semibold">Make your next move with DAPIT.</h3>
               <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                Create a free Employee or Employer account to post, apply, RSVP, and start conversations.
+                Create one free account to browse as a customer, connect with the community, or list a business or service.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => {
-                  startSignupAs('student');
+                  startSignupAs('resident');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#1d6b47] px-4 py-2.5 text-sm font-bold text-white shadow-xs hover:bg-[#155538]"
               >
-                Join as Employee <ArrowRight className="h-4 w-4" />
+                Join as Customer / Member <ArrowRight className="h-4 w-4" />
               </button>
               <button
                 type="button"
@@ -625,7 +613,7 @@ export default function LoginPage() {
                 }}
                 className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-[#1d6b47]/25 bg-white px-4 py-2.5 text-sm font-bold text-[#1d6b47] hover:bg-emerald-50 dark:border-emerald-400/30 dark:bg-[#131c17] dark:text-emerald-300"
               >
-                Join as Employer
+                List a Business or Service
               </button>
             </div>
           </div>
@@ -644,18 +632,16 @@ export default function LoginPage() {
           <div className="mt-6 divide-y divide-emerald-950/10 dark:divide-white/10">
             <details className="auth-faq py-4">
               <summary className="cursor-pointer font-semibold">
-                Should I choose Employee or Employer?
+                Do I need to be a business or service provider?
               </summary>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                Choose <strong>Employee</strong> if you are looking for jobs, internships, gigs, or want
-                to showcase your skills. Choose <strong>Employer</strong> if you run a business, list a
-                place/service, host events, or hire talent.
+                No. Create a Customer / Member account to browse, contact businesses, join events, and explore the community. Choose Business / Service Provider only if you also want to manage a listing. You can use DAPIT as both a customer and a provider with the same account.
               </p>
             </details>
             <details className="auth-faq py-4">
               <summary className="cursor-pointer font-semibold">How do I add my business or service?</summary>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                Create an Employer account, open the marketplace, choose Create, then select Add a place
+                Create a free account, open the marketplace, choose Create, then select Add a place
                 or service. You can add your listing details and photos there.
               </p>
             </details>

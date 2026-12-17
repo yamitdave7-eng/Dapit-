@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get('search') || undefined;
     const category = searchParams.get('category') || undefined;
     if (searchParams.get('mine') === 'true') {
-      const auth = await requireAccount(['business_owner', 'resident', 'admin']);
+      const auth = await requireAccount(['student', 'business_owner', 'resident', 'admin']);
       if (isAuthFailure(auth)) return auth.response;
       const businesses = auth.context.profile.role === 'admin'
         ? await getBusinesses(search, category)
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const auth = await requireAccount(['business_owner', 'resident', 'admin']);
+  const auth = await requireAccount(['student', 'business_owner', 'resident', 'admin']);
   if (isAuthFailure(auth)) return auth.response;
   let uploadedPath: string | null = null;
   try {
@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const auth = await requireAccount(['business_owner', 'resident', 'admin']);
+  const auth = await requireAccount(['student', 'business_owner', 'resident', 'admin']);
   if (isAuthFailure(auth)) return auth.response;
   let uploadedPath: string | null = null;
   try {

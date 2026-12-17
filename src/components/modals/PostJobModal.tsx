@@ -88,7 +88,7 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({
             <Briefcase className="w-5 h-5" />
             <div>
               <h2 className="text-lg font-bold text-white">Post a Job / Opportunity</h2>
-              <p className="text-xs text-emerald-100">Connect with employees and local talent</p>
+              <p className="text-xs text-emerald-100">Connect with people looking for local work and projects</p>
             </div>
           </div>
           <button

@@ -9,15 +9,24 @@ export async function GET() {
   const auth = await requireAccount();
   if (isAuthFailure(auth)) return auth.response;
   try {
-    const applications = await getApplications();
-    return NextResponse.json({ success: true, data: applications });
+    const [applications, { data: ownedJobs, error: ownedJobsError }] = await Promise.all([
+      getApplications(),
+      auth.context.supabase.from('marketplace_records').select('id').eq('kind', 'job').eq('owner_id', auth.context.user.id),
+    ]);
+    if (ownedJobsError) throw ownedJobsError;
+    const ownedJobIds = new Set((ownedJobs || []).map((job) => job.id));
+    const managedApplications = applications.map((application) => ({
+      ...application,
+      isManagedByMe: auth.context.profile.role === 'admin' || ownedJobIds.has(application.jobId),
+    }));
+    return NextResponse.json({ success: true, data: managedApplications });
   } catch (error) {
     return NextResponse.json({ success: false, error: databaseError(error) }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
-  const auth = await requireAccount(['student', 'resident']);
+  const auth = await requireAccount(['student', 'resident', 'business_owner']);
   if (isAuthFailure(auth)) return auth.response;
   try {
     const body = await request.json();
@@ -44,7 +53,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const auth = await requireAccount(['business_owner', 'admin']);
+  const auth = await requireAccount(['student', 'resident', 'business_owner', 'admin']);
   if (isAuthFailure(auth)) return auth.response;
   try {
     const body = await request.json();

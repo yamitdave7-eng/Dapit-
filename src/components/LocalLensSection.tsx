@@ -84,7 +84,7 @@ export const LocalLensSection: React.FC<LocalLensSectionProps> = ({
               Neighborhood Businesses & Services
             </h2>
             <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 max-w-xl leading-relaxed">
-              Support local establishments, discover cafes and studios, and explore employers actively hiring.
+              Support local businesses, discover cafes and studios, and explore services and opportunities.
             </p>
           </div>
 

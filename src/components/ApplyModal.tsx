@@ -184,7 +184,7 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Cover Note to Employer</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Message to the business</label>
               <textarea
                 rows={2}
                 value={coverNote}

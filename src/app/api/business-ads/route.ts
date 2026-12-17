@@ -11,7 +11,7 @@ async function loadSettings(supabase: Awaited<ReturnType<typeof createClient>>):
 }
 
 export async function GET(request: NextRequest) {
-  const auth = await requireAccount(['business_owner', 'resident', 'admin']);
+  const auth = await requireAccount(['student', 'business_owner', 'resident', 'admin']);
   if (isAuthFailure(auth)) return auth.response;
   const businessId = request.nextUrl.searchParams.get('businessId') || '';
   try {
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const auth = await requireAccount(['business_owner', 'resident', 'admin']);
+  const auth = await requireAccount(['student', 'business_owner', 'resident', 'admin']);
   if (isAuthFailure(auth)) return auth.response;
   const body = await request.json().catch(() => ({}));
   const businessId = typeof body.businessId === 'string' ? body.businessId : '';

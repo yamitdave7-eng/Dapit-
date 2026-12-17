@@ -7,8 +7,8 @@ import { CircleHelp, Star, X } from 'lucide-react';
 
 const helpTopics = [
   { title: 'Find something', text: 'Use the search bar or Explore, then open Places, Events, Work, or Talent to narrow down what you need.' },
-  { title: 'Join DAPIT', text: 'Choose Sign in, then create an Employee, Member, or Employer account. Some actions require an account.' },
-  { title: 'Create a listing', text: 'Choose Create. Employers can add a business, then connect jobs and events to that business.' },
+  { title: 'Join DAPIT', text: 'Create a free customer or community account to browse, connect, and take part. You can also use the same account to list a business or service.' },
+  { title: 'Create a listing', text: 'Choose Create, then Add a place or service. Listings are free; optional ad placements are demo only.' },
   { title: 'Apply or RSVP', text: 'Open a job or event card and choose Apply or RSVP. Your activity appears in your dashboard.' },
   { title: 'Message someone', text: 'Open Messages, search for a member, choose their name, and type in the message box. Press Enter to send or Shift+Enter for a new line.' },
   { title: 'Need more help?', text: 'Use Give feedback to report a confusing step or suggest an improvement. An administrator can review your note.' },
