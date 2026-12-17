@@ -877,7 +877,7 @@ export function MessagesView({
                   maxLength={2000}
                   placeholder={`Message ${activePerson.display_name}…`}
                   aria-label="Write a message"
-                  className="max-h-32 min-h-10 min-w-0 flex-1 resize-y rounded-2xl border border-slate-200/90 bg-[#fbfdfb] px-3.5 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-700/60 focus:bg-white focus:ring-4 focus:ring-emerald-700/10 dark:border-slate-700 dark:bg-[#142019] dark:text-white"
+                  className="max-h-32 min-h-10 min-w-0 flex-1 resize-y rounded-2xl border border-slate-200/90 bg-[#fbfdfb] px-3.5 py-2.5 text-sm !text-[#15241b] caret-emerald-800 opacity-100 outline-none placeholder:text-slate-500 focus:border-emerald-700/60 focus:bg-white focus:ring-4 focus:ring-emerald-700/10 dark:border-slate-700 dark:bg-[#142019] dark:!text-[#f8fafc] dark:caret-emerald-300 dark:placeholder:text-slate-400"
                 />
 
                 {draft.trim() ? (

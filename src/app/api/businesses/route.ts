@@ -45,6 +45,10 @@ export async function POST(request: NextRequest) {
     if (!body.name || !body.category || !body.address) {
       return NextResponse.json({ success: false, error: 'Name, category, and address are required' }, { status: 400 });
     }
+    const country = body.country === 'United States' ? 'United States' : body.country === 'Philippines' ? 'Philippines' : null;
+    const operatingTier = ['small', 'medium', 'large'].includes(String(body.operatingTier)) ? String(body.operatingTier) : null;
+    const adPlan = ['none', 'featured', 'spotlight'].includes(String(body.adPlan)) ? String(body.adPlan) : null;
+    if (!country || !operatingTier || !adPlan) return NextResponse.json({ success: false, error: 'Choose a supported country, business scale, and ad placement.' }, { status: 400 });
     if (imageFile instanceof File && imageFile.size > 5 * 1024 * 1024) return NextResponse.json({ success: false, error: 'Choose an image smaller than 5 MB.' }, { status: 413 });
     if (imageFile instanceof File && !['image/jpeg', 'image/png', 'image/webp'].includes(imageFile.type)) return NextResponse.json({ success: false, error: 'Upload a JPG, PNG, or WebP image.' }, { status: 415 });
     if (imageFile instanceof File && (!imageFile.size || !await isValidImageFile(imageFile))) return NextResponse.json({ success: false, error: 'That file does not look like a valid image. Choose a JPG, PNG, or WebP photo.' }, { status: 415 });
@@ -79,6 +83,17 @@ export async function POST(request: NextRequest) {
       tags: tags.filter((tag) => typeof tag === 'string' && tag.trim()).slice(0, 12),
       hiringActive: body.hiringActive === true || body.hiringActive === 'true',
     }, auth.context.user.id);
+    const { error: monetizationError } = await auth.context.supabase.from('business_monetization').insert({
+      business_id: business.id,
+      owner_id: auth.context.user.id,
+      country,
+      operating_tier: operatingTier,
+      ad_plan: adPlan,
+    });
+    if (monetizationError) {
+      await auth.context.supabase.from('marketplace_records').delete().eq('id', business.id);
+      throw new Error(monetizationError.message.includes('business_monetization') ? 'Run supabase/demo-revenue.sql in Supabase to save demo booking and ad details.' : monetizationError.message);
+    }
     return NextResponse.json({ success: true, data: business }, { status: 201 });
   } catch (error) {
     if (uploadedPath) await auth.context.supabase.storage.from('business-images').remove([uploadedPath]).catch(() => undefined);
