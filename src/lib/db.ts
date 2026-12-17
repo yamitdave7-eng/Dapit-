@@ -17,7 +17,11 @@ type ApplicationRow = { id: string; job_id: string; applicant_id: string; data: 
 
 const isConfigured = () => Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 const makeId = (prefix: string) => `${prefix}-${randomUUID()}`;
-const messageOf = (error: unknown) => error instanceof Error ? error.message : 'Database request failed';
+const messageOf = (error: unknown) => {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') return error.message;
+  return 'Database request failed';
+};
 
 async function listRecords<T>(kind: RecordKind): Promise<T[]> {
   if (!isConfigured()) return [];

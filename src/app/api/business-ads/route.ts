@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthFailure, requireAccount } from '@/lib/api-auth';
 import { defaultRevenueSettings, validRevenueSettings, type AdvertisingPlan, type RevenueSettings } from '@/lib/revenue';
+import { databaseError } from '@/lib/db';
 import { createClient } from '@/lib/supabase/server';
 
 async function loadSettings(supabase: Awaited<ReturnType<typeof createClient>>): Promise<RevenueSettings> {
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
     const activeSubscription = subscription && subscription.status === 'demo_active' && new Date(subscription.expires_at) > new Date() ? subscription : null;
     return NextResponse.json({ success: true, data: { businessId, currency, prices: { monthly: settings.monthlyAdPrice[currency], yearly: settings.yearlyAdPrice[currency] }, subscription: activeSubscription } }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Could not load ad options.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: databaseError(error) }, { status: 500 });
   }
 }
 
@@ -81,6 +82,6 @@ export async function POST(request: NextRequest) {
     if (listingUpdateError) throw listingUpdateError;
     return NextResponse.json({ success: true, data: { subscription, adPlacement: plan, adPlacementExpiresAt: expiresAt.toISOString(), demoOnly: true } }, { status: 201 });
   } catch (error) {
-    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'The demo checkout could not be completed.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: databaseError(error) }, { status: 500 });
   }
 }
