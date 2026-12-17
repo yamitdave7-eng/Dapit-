@@ -57,7 +57,7 @@ export default function AdminAnalyticsPage() {
   }, []);
   const averageRating = feedback.length ? (feedback.reduce((total, item) => total + item.rating, 0) / feedback.length).toFixed(1) : '—';
 
-  return <main className="min-h-screen bg-[#f5f7f4] px-5 py-8 text-[#17251d] dark:bg-[#111a16] dark:text-[#edf4ef]"><div className="mx-auto max-w-7xl space-y-7">
+  return <main className="min-h-screen bg-[var(--background)] px-5 py-8 text-[var(--foreground)]"><div className="mx-auto max-w-7xl space-y-7">
     <header className="flex items-center justify-between"><Link href="/admin" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-emerald-800 dark:text-slate-300"><ArrowLeft className="h-4 w-4" /> Admin workspace</Link><span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">Admins only</span></header>
     <section className="rounded-3xl bg-gradient-to-br from-[#174d37] to-[#102d22] p-7 text-white"><p className="text-sm font-semibold text-emerald-100">DAPIT overview</p><h1 className="mt-2 text-3xl font-semibold">Marketplace analytics</h1><p className="mt-2 text-sm text-emerald-100">Live totals, monthly reports, and recent activity.</p></section>
     {error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}

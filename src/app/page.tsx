@@ -158,7 +158,7 @@ export default function Home() {
     switchTab('messages');
   };
 
-  return <div className="min-h-screen bg-[#f6f8f5] text-[#1b2a22] transition-colors dark:bg-[#131c17] dark:text-[#ecf3ee]">
+  return <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] transition-colors">
     <Navbar activeTab={activeTab} setActiveTab={switchTab} profile={profile} onSignOut={handleSignOut} onEditProfile={() => setEditingProfile(true)} onOpenCreate={openCreate} darkMode={darkMode} toggleDarkMode={toggleDarkMode} searchQuery={searchQuery} setSearchQuery={setSearchQuery} unreadMessageCount={unreadMessageCount} />
     <MessageNotifications profile={profile} people={people} onUnreadCountChange={setUnreadMessageCount} onOpenMessage={(senderId) => { setMessageRecipientId(senderId); switchTab('messages'); }} />
     {notice && <div role="status" aria-live="polite" className="fixed right-4 top-20 z-[60] flex max-w-md items-start gap-3 rounded-2xl border border-emerald-900/10 bg-[#fcfdfc] px-4 py-3 text-sm shadow-xl dark:border-white/10 dark:bg-[#1b2720]"><span className="flex-1">{notice}</span><button type="button" onClick={() => setNotice('')} aria-label="Dismiss message" className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"><X className="h-4 w-4" /></button></div>}

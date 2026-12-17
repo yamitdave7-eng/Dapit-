@@ -3,13 +3,13 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f6f8f5;
-  --foreground: #1b2a22;
-  --card: #fcfdfc;
-  --card-border: #e5ebe4;
-  --accent-green: #1d6b47;
-  --accent-green-hover: #155538;
-  --cozy-subtext: #617167;
+  --background: #f5f7f5;
+  --foreground: #202a24;
+  --card: #ffffff;
+  --card-border: #e2e8e3;
+  --accent-green: #216b49;
+  --accent-green-hover: #18583a;
+  --cozy-subtext: #65736a;
   color-scheme: light;
 }
 
@@ -18,11 +18,37 @@
   --foreground: #f1f4f2;
   --card: #202624;
   --card-border: #353d3a;
+  --surface-raised: #262d2a;
+  --surface-sunken: #1b211f;
   --accent-green: #68cf98;
   --accent-green-hover: #82dfad;
   --cozy-subtext: #b5c0ba;
   color-scheme: dark;
 }
+
+/* Keep the older page utilities on one consistent dark surface system. */
+.dark [class~="dark:bg-[#131c17]"],
+.dark [class~="dark:bg-[#131d17]"],
+.dark [class~="dark:bg-[#111a16]"] { background-color: var(--background) !important; }
+.dark [class~="dark:bg-[#1b2821]"],
+.dark [class~="dark:bg-[#1b2720]"],
+.dark [class~="dark:bg-[#20262e]"],
+.dark [class~="dark:bg-[#202a23]"] { background-color: var(--card) !important; }
+.dark [class~="dark:bg-[#142019]"],
+.dark [class~="dark:bg-[#14261d]"],
+.dark [class~="dark:bg-[#18241d]"],
+.dark [class~="dark:bg-[#17251d]"],
+.dark [class~="dark:bg-[#1f2f25]"],
+.dark [class~="dark:bg-[#223228]"],
+.dark [class~="dark:bg-slate-800"],
+.dark [class~="dark:bg-slate-900"],
+.dark [class~="dark:bg-slate-700"] { background-color: var(--surface-raised) !important; }
+.dark [class~="dark:border-[#304238]"],
+.dark [class~="dark:border-[#2e3742]"],
+.dark [class~="dark:border-[#2e4036]"],
+.dark [class~="dark:border-slate-700"],
+.dark [class~="dark:border-slate-800"],
+.dark [class~="dark:border-slate-600"] { border-color: var(--card-border) !important; }
 
 /* Lift muted copy in dark mode so secondary text remains comfortable to read. */
 .dark .text-slate-400 { color: #aab5af; }
@@ -38,6 +64,16 @@
 .dark .site-search:focus { background: #1b211f; border-color: #68cf98; box-shadow: 0 0 0 4px rgba(104, 207, 152, .14); }
 
 * { box-sizing: border-box; }
+
+.ui-card {
+  background-color: var(--card);
+  border-color: var(--card-border);
+  box-shadow: 0 1px 2px rgba(22, 40, 29, .04);
+}
+.dark .ui-card { box-shadow: 0 1px 2px rgba(0, 0, 0, .16); }
+
+::selection { color: #143c29; background: #cfe9d8; }
+.dark ::selection { color: #101713; background: #79d59f; }
 
 html { scroll-behavior: smooth; }
 
@@ -220,8 +256,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .dark .market-hero {
   border-color: rgba(255,255,255,.08);
   background:
-    radial-gradient(ellipse at 85% 8%, rgba(67, 105, 78, 0.25) 0%, rgba(67, 105, 78, 0) 36%),
-    linear-gradient(120deg, #1c382a 0%, #202c25 54%, #302b20 100%);
+    radial-gradient(ellipse at 84% 4%, rgba(83, 151, 106, 0.18) 0%, rgba(83, 151, 106, 0) 40%),
+    linear-gradient(120deg, #202b25 0%, #222926 56%, #292e2b 100%);
 }
 
 .dark .market-hero h1 { color: #edf7ef; }

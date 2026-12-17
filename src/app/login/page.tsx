@@ -182,7 +182,7 @@ export default function LoginPage() {
   const activeAbout = aboutTabs[aboutTab];
 
   return (
-    <main className="auth-page min-h-screen overflow-hidden bg-[#f6f8f5] text-[#1b2a22] dark:bg-[#131c17] dark:text-[#ecf3ee]">
+    <main className="auth-page min-h-screen overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
       <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
         <Link href="/" className="auth-brand group flex items-center rounded-lg py-1 text-[#17613f] dark:text-[#83dba8]" aria-label="DAPIT home">
           <DapitLogo className="h-10 w-auto transition-transform duration-200 group-hover:scale-[1.02]" />
