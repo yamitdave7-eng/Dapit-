@@ -13,7 +13,7 @@ type AdminState = {
   records: { id: string; kind: string; owner_id: string | null; data: Record<string, unknown>; created_at: string }[];
 };
 
-const roleLabels: Record<AccountRole, string> = { student: 'Job seeker', resident: 'Member', business_owner: 'Business', admin: 'Admin' };
+const roleLabels: Record<AccountRole, string> = { student: 'Employee', resident: 'Member', business_owner: 'Employer', admin: 'Admin' };
 
 export default function AdminPage() {
   const router = useRouter();

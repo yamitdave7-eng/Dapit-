@@ -39,11 +39,19 @@ async function insertRecord<T extends { id: string }>(kind: RecordKind, data: Om
 
 function matchesSearch(value: unknown, search?: string) {
   if (!search) return true;
-  return JSON.stringify(value).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
+  return Object.values(value as Record<string, unknown>).some((entry) => String(Array.isArray(entry) ? entry.join(' ') : entry ?? '').toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
 }
 
 export async function getBusinesses(search?: string, category?: string) {
-  const businesses = isConfigured() ? await listRecords<Business>('business') : [...initialBusinesses];
+  let businesses: Business[];
+  if (isConfigured()) {
+    const supabase = await createClient();
+    const { data, error } = await supabase.from('marketplace_records').select('id,owner_id,data').eq('kind', 'business').order('created_at', { ascending: false });
+    if (error) throw error;
+    businesses = (data as MarketplaceRow[]).map((row) => ({ ...(row.data as unknown as Business), ownerId: row.owner_id || undefined }));
+  } else {
+    businesses = [...initialBusinesses];
+  }
   const events = isConfigured() ? await listRecords<Event>('event') : [...initialEvents];
   const jobs = isConfigured() ? await listRecords<Job>('job') : [...initialJobs];
   return businesses
@@ -52,7 +60,7 @@ export async function getBusinesses(search?: string, category?: string) {
     .map((business) => {
       const activeJobsCount = jobs.filter((job) => job.businessId === business.id).length;
       const activeEventsCount = events.filter((event) => event.businessId === business.id).length;
-      return { ...business, activeJobsCount, activeEventsCount, hiringActive: activeJobsCount > 0 };
+      return { ...business, activeJobsCount, activeEventsCount, hiringActive: business.hiringActive || activeJobsCount > 0 };
     });
 }
 
@@ -157,7 +165,15 @@ export async function getCommunityPosts(category?: string, userId?: string) {
     if (error) throw error;
     liked = new Set((data || []).map((item) => item.record_id));
   }
-  return posts.filter((post) => !category || category === 'All' || post.category === category).map((post) => ({ ...post, likedByMe: liked.has(post.id) }));
+  let commentCounts = new Map<string, number>();
+  if (isConfigured() && userId) {
+    const supabase = await createClient();
+    const { data: commentRows } = await supabase.from('community_comments').select('post_id');
+    const counts = new Map<string, number>();
+    for (const row of commentRows || []) counts.set(row.post_id, (counts.get(row.post_id) || 0) + 1);
+    commentCounts = counts;
+  }
+  return posts.filter((post) => !category || category === 'All' || post.category === category).map((post) => ({ ...post, commentsCount: Math.max(post.commentsCount || 0, commentCounts.get(post.id) || 0), likedByMe: liked.has(post.id) }));
 }
 
 export async function createCommunityPost(data: Omit<CommunityPost, 'id' | 'likes' | 'commentsCount' | 'createdAt'>, ownerId: string) {
@@ -268,12 +284,21 @@ export async function setSocialConnection(actorId: string, targetId: string, kin
 }
 
 export async function getTalentProfiles(search?: string, role?: string) {
-  const profiles = isConfigured() ? await listRecords<TalentProfile>('talent') : [...initialTalent];
+  let profiles: TalentProfile[];
+  if (isConfigured()) {
+    const supabase = await createClient();
+    const { data, error } = await supabase.from('marketplace_records').select('id,owner_id,data').eq('kind', 'talent').order('created_at', { ascending: false });
+    if (error) throw error;
+    profiles = (data || []).map((row) => ({ ...(row.data as TalentProfile), id: row.id, userId: row.owner_id || undefined }));
+  } else {
+    profiles = [...initialTalent];
+  }
   return profiles.filter((profile) => (!role || role === 'All' || profile.role === role) && matchesSearch(profile, search));
 }
 
 export async function createTalentProfile(data: Omit<TalentProfile, 'id'>, ownerId: string) {
-  return insertRecord<TalentProfile>('talent', data, ownerId);
+  const profile = await insertRecord<TalentProfile>('talent', data, ownerId);
+  return { ...profile, userId: ownerId };
 }
 
 export async function getAdminUsers() {

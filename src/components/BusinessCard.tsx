@@ -94,7 +94,7 @@ export const BusinessCard: React.FC<BusinessCardProps> = ({
               onClick={() => onSelect(business)}
               className="w-full py-1.5 bg-[#f4f2ee] hover:bg-emerald-50 text-[#057642] dark:bg-slate-800 dark:hover:bg-slate-750 dark:text-emerald-300 font-bold text-xs rounded-xl border border-[#e8e6df] dark:border-[#2e3742] hover:border-[#057642] transition-all flex items-center justify-center space-x-1"
             >
-              <span>Explore Shop & Vacancies</span>
+              <span>View listing & details</span>
             </button>
           </div>
         </div>

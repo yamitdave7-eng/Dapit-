@@ -16,27 +16,33 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({
   onSuccess,
 }) => {
   const [title, setTitle] = useState('');
-  const [selectedBusinessId, setSelectedBusinessId] = useState(businesses[0]?.id || 'biz-1');
+  const [selectedBusinessId, setSelectedBusinessId] = useState(businesses[0]?.id || '');
   const [jobType, setJobType] = useState<Job['jobType']>('Part-time');
   const [workplaceType, setWorkplaceType] = useState<Job['workplaceType']>('On-site');
   const [salaryRange, setSalaryRange] = useState('$19.00 - $22.00 / hr');
-  const [neighborhood, setNeighborhood] = useState('University District');
-  const [location, setLocation] = useState('142 Elmwood Ave');
+  const [neighborhood, setNeighborhood] = useState(businesses[0]?.neighborhood || 'University District');
+  const [location, setLocation] = useState(businesses[0]?.address || '142 Elmwood Ave');
   const [description, setDescription] = useState('');
   const [requirements, setRequirements] = useState(
     'Friendly attitude\nAvailable on weekends\nEnthusiastic about customer service'
   );
   const [benefits, setBenefits] = useState(
-    'Flexible student schedule\nFree shift drinks\nTeam discounts'
+    'Flexible schedule\nSupportive team culture\nTeam discounts'
   );
-  const [deadline, setDeadline] = useState('2026-11-30');
+  const [deadline, setDeadline] = useState('2026-12-31');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const selectedBiz = businesses.find((b) => b.id === selectedBusinessId) || businesses[0];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!selectedBiz) {
+      setError('Please register a business listing first before posting a job.');
+      return;
+    }
     setLoading(true);
+    setError('');
 
     try {
       const res = await fetch('/api/jobs', {
@@ -64,40 +70,42 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({
         onSuccess(json.data);
         onClose();
       } else {
-        alert(json.error || 'Failed to post vacancy');
+        setError(json.error || 'Failed to post vacancy');
       }
     } catch (err) {
       console.error(err);
-      alert('Error posting job vacancy');
+      setError('Could not connect. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl overflow-hidden my-8 border border-emerald-100 dark:border-slate-800 transition-colors">
-        <div className="p-6 bg-emerald-700 text-white flex items-center justify-between">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0d1712]/60 backdrop-blur-sm overflow-y-auto">
+      <div className="relative w-full max-w-xl bg-[#fcfdfc] dark:bg-[#1b2720] rounded-3xl shadow-2xl overflow-hidden my-8 border border-[#e5ebe4] dark:border-white/10 transition-colors">
+        <div className="p-6 bg-[#1d6b47] text-white flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <Briefcase className="w-5 h-5" />
             <div>
-              <h2 className="text-lg font-black text-white">Post a Job / Internship Vacancy</h2>
-              <p className="text-xs text-emerald-100">Connect with students and local workers via CareerLink</p>
+              <h2 className="text-lg font-bold text-white">Post a Job / Opportunity</h2>
+              <p className="text-xs text-emerald-100">Connect with employees and local talent</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+            aria-label="Close job form"
+            className="p-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-slate-900 dark:text-white">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-[#1b2a22] dark:text-white">
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Select Your Business *</label>
             <select
               value={selectedBusinessId}
+              disabled={!businesses.length}
               onChange={(e) => {
                 setSelectedBusinessId(e.target.value);
                 const b = businesses.find((biz) => biz.id === e.target.value);
@@ -106,13 +114,17 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({
                   setNeighborhood(b.neighborhood);
                 }
               }}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold"
+              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131c17] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30 font-semibold"
             >
-              {businesses.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} ({b.neighborhood})
-                </option>
-              ))}
+              {businesses.length ? (
+                businesses.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} ({b.neighborhood})
+                  </option>
+                ))
+              ) : (
+                <option value="">No businesses registered yet</option>
+              )}
             </select>
           </div>
 
@@ -124,7 +136,7 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({
               placeholder="e.g. Part-Time Weekend Barista"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131c17] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
             />
           </div>
 
@@ -134,9 +146,9 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({
               <select
                 value={jobType}
                 onChange={(e) => setJobType(e.target.value as Job['jobType'])}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131c17] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
               >
-                <option value="Part-time">Part-time (Great for Students)</option>
+                <option value="Part-time">Part-time</option>
                 <option value="Internship">Internship / Apprentice</option>
                 <option value="Full-time">Full-time</option>
                 <option value="Contract">Contract / Freelance</option>
@@ -148,7 +160,7 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({
               <select
                 value={workplaceType}
                 onChange={(e) => setWorkplaceType(e.target.value as Job['workplaceType'])}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131c17] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
               >
                 <option value="On-site">On-site</option>
                 <option value="Hybrid">Hybrid</option>
@@ -165,7 +177,7 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({
                 placeholder="e.g. $18.50 - $22.00 / hr + Tips"
                 value={salaryRange}
                 onChange={(e) => setSalaryRange(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131c17] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
               />
             </div>
 
@@ -175,20 +187,20 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({
                 type="date"
                 value={deadline}
                 onChange={(e) => setDeadline(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131c17] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Job Description</label>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Job Description *</label>
             <textarea
               rows={3}
               required
-              placeholder="Describe the duties, team atmosphere, and what makes this role great for local applicants..."
+              placeholder="Describe the duties, team atmosphere, and what makes this role great..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131c17] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
             />
           </div>
 
@@ -199,7 +211,7 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({
                 rows={3}
                 value={requirements}
                 onChange={(e) => setRequirements(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131c17] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
               />
             </div>
             <div>
@@ -208,18 +220,24 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({
                 rows={3}
                 value={benefits}
                 onChange={(e) => setBenefits(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#131c17] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
               />
             </div>
           </div>
 
-          <div className="pt-3">
+          {error && (
+            <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">
+              {error}
+            </p>
+          )}
+
+          <div className="pt-2">
             <button
               type="submit"
-              disabled={loading}
-              className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-all shadow-md shadow-emerald-600/20 disabled:opacity-50"
+              disabled={loading || !businesses.length}
+              className="w-full py-3 bg-[#1d6b47] hover:bg-[#155538] text-white text-xs font-bold rounded-xl transition-all shadow-sm disabled:opacity-50"
             >
-              {loading ? 'Publishing...' : 'Publish Vacancy on CareerLink'}
+              {loading ? 'Publishing…' : 'Publish Opportunity'}
             </button>
           </div>
         </form>

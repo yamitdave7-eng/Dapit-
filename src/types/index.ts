@@ -11,6 +11,8 @@ export interface Business {
   website: string;
   image: string;
   rating: number;
+  /** Account that owns this listing, when created by a DAPIT member. */
+  ownerId?: string;
   reviewsCount: number;
   isVerified: boolean;
   openHours: string;
@@ -90,6 +92,16 @@ export interface CommunityPost {
   likedByMe?: boolean;
 }
 
+export interface CommunityComment {
+  id: string;
+  postId: string;
+  userId: string;
+  authorName: string;
+  avatarUrl: string;
+  body: string;
+  createdAt: string;
+}
+
 export interface PublicMember {
   id: string;
   display_name: string;
@@ -103,6 +115,8 @@ export interface PublicMember {
 
 export interface TalentProfile {
   id: string;
+  /** Account that owns this directory profile, when linked to a DAPIT member. */
+  userId?: string;
   name: string;
   title: string;
   role: 'Student' | 'Recent Graduate' | 'Local Freelancer' | 'Career Changer';

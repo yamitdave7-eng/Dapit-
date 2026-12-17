@@ -45,6 +45,15 @@ create table if not exists public.record_interactions (
   primary key (record_id, interaction_type, user_id)
 );
 
+create table if not exists public.community_comments (
+  id uuid primary key default gen_random_uuid(),
+  post_id text not null references public.marketplace_records(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 1000),
+  created_at timestamptz not null default now()
+);
+create index if not exists community_comments_post_created_idx on public.community_comments(post_id, created_at);
+
 create table if not exists public.social_connections (
   actor_id uuid not null references public.profiles(id) on delete cascade,
   target_id uuid not null references public.profiles(id) on delete cascade,
@@ -147,7 +156,7 @@ begin
   update public.marketplace_records
     set data = jsonb_set(
       data,
-      case when target_type = 'rsvp' then '{rsvpCount}' else '{likes}' end,
+      case when target_type = 'rsvp' then '{rsvpCount}'::text[] else '{likes}'::text[] end,
       to_jsonb(greatest(0, coalesce((data ->> case when target_type = 'rsvp' then 'rsvpCount' else 'likes' end)::integer, 0) + delta)),
       true
     ), updated_at = now()
@@ -195,7 +204,7 @@ set search_path = ''
 as $$
 begin
   update public.marketplace_records
-    set data = jsonb_set(data, '{applicantsCount}', to_jsonb(coalesce((data ->> 'applicantsCount')::integer, 0) + 1), true), updated_at = now()
+    set data = jsonb_set(data, '{applicantsCount}'::text[], to_jsonb(coalesce((data ->> 'applicantsCount')::integer, 0) + 1), true), updated_at = now()
     where id = new.job_id;
   return new;
 end;
@@ -209,6 +218,7 @@ alter table public.profiles enable row level security;
 alter table public.marketplace_records enable row level security;
 alter table public.applications enable row level security;
 alter table public.record_interactions enable row level security;
+alter table public.community_comments enable row level security;
 alter table public.social_connections enable row level security;
 alter table public.login_history enable row level security;
 alter table public.direct_messages enable row level security;
@@ -254,6 +264,8 @@ grant select (record_id, interaction_type) on public.record_interactions to anon
 revoke all on public.record_interactions from anon;
 grant select (record_id, interaction_type, user_id), insert (record_id, interaction_type, user_id) on public.record_interactions to authenticated;
 grant select on public.record_interactions to authenticated;
+revoke all on public.community_comments from anon, authenticated;
+grant select, insert on public.community_comments to authenticated;
 grant delete on public.record_interactions to authenticated;
 grant select, insert, update, delete on public.social_connections to authenticated;
 grant select, insert on public.login_history to authenticated;
@@ -308,6 +320,12 @@ with check (
   )
 );
 
+drop policy if exists community_comments_read_members on public.community_comments;
+create policy community_comments_read_members on public.community_comments for select to authenticated using (true);
+drop policy if exists community_comments_insert_self on public.community_comments;
+create policy community_comments_insert_self on public.community_comments for insert to authenticated
+with check (user_id = (select auth.uid()) and exists (select 1 from public.marketplace_records where id = post_id and kind = 'community'));
+
 drop policy if exists interactions_public_read on public.record_interactions;
 create policy interactions_public_read on public.record_interactions for select to authenticated using (user_id = (select auth.uid()));
 drop policy if exists interactions_insert_self on public.record_interactions;
@@ -352,6 +370,30 @@ drop policy if exists direct_messages_mark_read_recipient on public.direct_messa
 create policy direct_messages_mark_read_recipient on public.direct_messages for update to authenticated
 using (recipient_id = (select auth.uid()))
 with check (recipient_id = (select auth.uid()) and read_at is not null);
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'direct_messages'
+  ) then
+    execute 'alter publication supabase_realtime add table public.direct_messages';
+  end if;
+end;
+$$;
+
+drop policy if exists dapit_dm_presence_receive on realtime.messages;
+create policy dapit_dm_presence_receive on realtime.messages for select to authenticated
+using (extension = 'presence' and realtime.topic() ~ '^dapit-dm:[0-9a-fA-F-]{36}:[0-9a-fA-F-]{36}$'
+  and (select auth.uid())::text in (split_part((select realtime.topic()), ':', 2), split_part((select realtime.topic()), ':', 3))
+  and exists (select 1 from public.profiles p where p.id::text = case when split_part((select realtime.topic()), ':', 2) = (select auth.uid())::text then split_part((select realtime.topic()), ':', 3) else split_part((select realtime.topic()), ':', 2) end));
+drop policy if exists dapit_dm_presence_track on realtime.messages;
+create policy dapit_dm_presence_track on realtime.messages for insert to authenticated
+with check (extension = 'presence' and realtime.topic() ~ '^dapit-dm:[0-9a-fA-F-]{36}:[0-9a-fA-F-]{36}$'
+  and (select auth.uid())::text in (split_part((select realtime.topic()), ':', 2), split_part((select realtime.topic()), ':', 3))
+  and exists (select 1 from public.profiles p where p.id::text = case when split_part((select realtime.topic()), ':', 2) = (select auth.uid())::text then split_part((select realtime.topic()), ':', 3) else split_part((select realtime.topic()), ':', 2) end));
 
 
 

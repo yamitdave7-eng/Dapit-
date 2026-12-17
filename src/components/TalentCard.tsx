@@ -1,15 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { TalentProfile } from '@/types';
-import { ExternalLink, CheckCircle2, Send } from 'lucide-react';
+import { ExternalLink, MessageCircle } from 'lucide-react';
 
 interface TalentCardProps {
   talent: TalentProfile;
+  onMessage?: (talent: TalentProfile) => void;
 }
 
-export const TalentCard: React.FC<TalentCardProps> = ({ talent }) => {
-  const [invited, setInvited] = useState(false);
+export const TalentCard: React.FC<TalentCardProps> = ({ talent, onMessage }) => {
 
   const roleColors = {
     'Student': 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800',
@@ -97,26 +97,15 @@ export const TalentCard: React.FC<TalentCardProps> = ({ talent }) => {
           <span className="text-xs text-slate-400">{talent.contactEmail}</span>
         )}
 
-        <button
-          onClick={() => setInvited(!invited)}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-1 ${
-            invited
-              ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
-              : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
-          }`}
-        >
-          {invited ? (
-            <>
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Invited ✓</span>
-            </>
-          ) : (
-            <>
-              <Send className="w-3.5 h-3.5" />
-              <span>Connect / Invite</span>
-            </>
-          )}
-        </button>
+        {talent.userId && onMessage ? (
+          <button type="button" onClick={() => onMessage(talent)} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
+            <MessageCircle className="h-3.5 w-3.5" /><span>Message</span>
+          </button>
+        ) : talent.contactEmail ? (
+          <a href={`mailto:${talent.contactEmail}`} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800">
+            <MessageCircle className="h-3.5 w-3.5" /><span>Email</span>
+          </a>
+        ) : <span className="text-xs text-slate-400">Contact unavailable</span>}
       </div>
     </div>
   );

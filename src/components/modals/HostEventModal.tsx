@@ -29,12 +29,14 @@ export const HostEventModal: React.FC<HostEventModalProps> = ({
     'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=800&q=80'
   );
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const selectedBiz = businesses.find((b) => b.id === selectedBusinessId) || businesses[0];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setError('');
 
     try {
       const res = await fetch('/api/events', {
@@ -62,11 +64,11 @@ export const HostEventModal: React.FC<HostEventModalProps> = ({
         onSuccess(json.data);
         onClose();
       } else {
-        alert(json.error || 'Failed to host event');
+        setError(json.error || 'Failed to host event');
       }
     } catch (err) {
       console.error(err);
-      alert('Error creating event');
+      setError('Could not connect. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -151,6 +153,11 @@ export const HostEventModal: React.FC<HostEventModalProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div><label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Attendee capacity</label><input type="number" min="1" max="100000" value={capacity} onChange={(e) => setCapacity(e.target.value)} className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white" /></div>
+            <div><label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Event image URL</label><input type="url" value={image} onChange={(e) => setImage(e.target.value)} placeholder="https://…" className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white" /></div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Category</label>
               <select
@@ -202,6 +209,7 @@ export const HostEventModal: React.FC<HostEventModalProps> = ({
           </div>
 
           <div className="pt-3">
+            {error && <p role="alert" className="mb-3 rounded-xl bg-rose-50 px-3 py-2.5 text-sm text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}
             <button
               type="submit"
               disabled={loading}
