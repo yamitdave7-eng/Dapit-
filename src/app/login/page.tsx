@@ -184,7 +184,7 @@ export default function LoginPage() {
   return (
     <main className="auth-page min-h-screen overflow-hidden bg-[#f6f8f5] text-[#1b2a22] dark:bg-[#131c17] dark:text-[#ecf3ee]">
       <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
-        <Link href="/" className="auth-brand group flex items-center rounded-lg py-1 text-[#294510] dark:text-emerald-300" aria-label="DAPIT home">
+        <Link href="/" className="auth-brand group flex items-center rounded-lg py-1 text-[#17613f] dark:text-[#83dba8]" aria-label="DAPIT home">
           <DapitLogo className="h-10 w-auto transition-transform duration-200 group-hover:scale-[1.02]" />
         </Link>
         <div className="flex items-center gap-2 sm:gap-4">
