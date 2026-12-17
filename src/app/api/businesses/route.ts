@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { createBusiness, databaseError, getBusinesses, getOwnedBusinesses } from '@/lib/db';
 import { isAuthFailure, requireAccount } from '@/lib/api-auth';
+import type { Business } from '@/types';
 
 async function isValidImageFile(file: File) {
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get('search') || undefined;
     const category = searchParams.get('category') || undefined;
     if (searchParams.get('mine') === 'true') {
-      const auth = await requireAccount(['business_owner', 'admin']);
+      const auth = await requireAccount(['business_owner', 'resident', 'admin']);
       if (isAuthFailure(auth)) return auth.response;
       const businesses = auth.context.profile.role === 'admin'
         ? await getBusinesses(search, category)
@@ -47,8 +48,7 @@ export async function POST(request: NextRequest) {
     }
     const country = body.country === 'United States' ? 'United States' : body.country === 'Philippines' ? 'Philippines' : null;
     const operatingTier = ['small', 'medium', 'large'].includes(String(body.operatingTier)) ? String(body.operatingTier) : null;
-    const adPlan = ['none', 'featured', 'spotlight'].includes(String(body.adPlan)) ? String(body.adPlan) : null;
-    if (!country || !operatingTier || !adPlan) return NextResponse.json({ success: false, error: 'Choose a supported country, business scale, and ad placement.' }, { status: 400 });
+    if (!country || !operatingTier) return NextResponse.json({ success: false, error: 'Choose a supported country and business scale.' }, { status: 400 });
     if (imageFile instanceof File && imageFile.size > 5 * 1024 * 1024) return NextResponse.json({ success: false, error: 'Choose an image smaller than 5 MB.' }, { status: 413 });
     if (imageFile instanceof File && !['image/jpeg', 'image/png', 'image/webp'].includes(imageFile.type)) return NextResponse.json({ success: false, error: 'Upload a JPG, PNG, or WebP image.' }, { status: 415 });
     if (imageFile instanceof File && (!imageFile.size || !await isValidImageFile(imageFile))) return NextResponse.json({ success: false, error: 'That file does not look like a valid image. Choose a JPG, PNG, or WebP photo.' }, { status: 415 });
@@ -88,13 +88,98 @@ export async function POST(request: NextRequest) {
       owner_id: auth.context.user.id,
       country,
       operating_tier: operatingTier,
-      ad_plan: adPlan,
+      ad_plan: 'none',
     });
     if (monetizationError) {
       await auth.context.supabase.from('marketplace_records').delete().eq('id', business.id);
       throw new Error(monetizationError.message.includes('business_monetization') ? 'Run supabase/demo-revenue.sql in Supabase to save demo booking and ad details.' : monetizationError.message);
     }
-    return NextResponse.json({ success: true, data: business }, { status: 201 });
+    return NextResponse.json({ success: true, data: { ...business, ownerId: auth.context.user.id } }, { status: 201 });
+  } catch (error) {
+    if (uploadedPath) await auth.context.supabase.storage.from('business-images').remove([uploadedPath]).catch(() => undefined);
+    return NextResponse.json({ success: false, error: databaseError(error) }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const auth = await requireAccount(['business_owner', 'resident', 'admin']);
+  if (isAuthFailure(auth)) return auth.response;
+  let uploadedPath: string | null = null;
+  try {
+    const multipart = request.headers.get('content-type')?.includes('multipart/form-data') || false;
+    const form = multipart ? await request.formData() : null;
+    const body: Record<string, FormDataEntryValue | unknown> = form
+      ? Object.fromEntries([...form.entries()].filter(([key]) => key !== 'imageFile'))
+      : await request.json();
+    const id = typeof body.id === 'string' ? body.id : '';
+    if (!id) return NextResponse.json({ success: false, error: 'Choose a business listing to edit.' }, { status: 400 });
+
+    const { data: row, error: readError } = await auth.context.supabase.from('marketplace_records')
+      .select('id,owner_id,data').eq('id', id).eq('kind', 'business').maybeSingle();
+    if (readError) throw readError;
+    if (!row) return NextResponse.json({ success: false, error: 'Business listing not found.' }, { status: 404 });
+    if (row.owner_id !== auth.context.user.id && auth.context.profile.role !== 'admin') {
+      return NextResponse.json({ success: false, error: 'You can only edit a business listing you manage.' }, { status: 403 });
+    }
+
+    const categoryOptions: Business['category'][] = ['Café & Dining', 'Retail & Goods', 'Tech & Innovation', 'Services & Trades', 'Arts & Culture', 'Wellness & Fitness'];
+    if (typeof body.name !== 'string' || !body.name.trim() || typeof body.address !== 'string' || !body.address.trim()
+      || !categoryOptions.includes(body.category as Business['category'])) {
+      return NextResponse.json({ success: false, error: 'Business name, category, and address are required.' }, { status: 400 });
+    }
+
+    const imageFile = form?.get('imageFile');
+    if (imageFile instanceof File && imageFile.size > 5 * 1024 * 1024) return NextResponse.json({ success: false, error: 'Choose an image smaller than 5 MB.' }, { status: 413 });
+    if (imageFile instanceof File && !['image/jpeg', 'image/png', 'image/webp'].includes(imageFile.type)) return NextResponse.json({ success: false, error: 'Upload a JPG, PNG, or WebP image.' }, { status: 415 });
+    if (imageFile instanceof File && (!imageFile.size || !await isValidImageFile(imageFile))) return NextResponse.json({ success: false, error: 'That file does not look like a valid image.' }, { status: 415 });
+
+    let image = typeof row.data.image === 'string' ? row.data.image : '';
+    if (imageFile instanceof File) {
+      const extension = imageFile.type === 'image/jpeg' ? 'jpg' : imageFile.type.slice('image/'.length);
+      uploadedPath = `${auth.context.user.id}/${randomUUID()}.${extension}`;
+      const { error: uploadError } = await auth.context.supabase.storage.from('business-images').upload(uploadedPath, imageFile, {
+        contentType: imageFile.type, cacheControl: '31536000', upsert: false,
+      });
+      if (uploadError) throw new Error(uploadError.message.includes('Bucket not found') ? 'Business photo storage is not set up yet. Run supabase/business-images.sql first.' : uploadError.message);
+      image = auth.context.supabase.storage.from('business-images').getPublicUrl(uploadedPath).data.publicUrl;
+    }
+
+    const existingTags = Array.isArray(row.data.tags) ? row.data.tags : [];
+    let tags: string[] = existingTags.filter((tag: unknown): tag is string => typeof tag === 'string');
+    if (typeof body.tags === 'string') {
+      try {
+        const parsed: unknown = JSON.parse(body.tags);
+        tags = Array.isArray(parsed) ? parsed.filter((tag: unknown): tag is string => typeof tag === 'string') : body.tags.split(',').map((tag) => tag.trim());
+      } catch { tags = body.tags.split(',').map((tag) => tag.trim()); }
+    }
+    const updatedData = {
+      ...row.data,
+      name: body.name.trim().slice(0, 120),
+      category: body.category,
+      tagline: typeof body.tagline === 'string' ? body.tagline.slice(0, 180) : '',
+      description: typeof body.description === 'string' ? body.description.slice(0, 4000) : '',
+      address: body.address.trim().slice(0, 240),
+      neighborhood: typeof body.neighborhood === 'string' ? body.neighborhood.slice(0, 120) : '',
+      phone: typeof body.phone === 'string' ? body.phone.slice(0, 40) : '',
+      email: typeof body.email === 'string' ? body.email.trim().slice(0, 254) : '',
+      website: typeof body.website === 'string' ? body.website.slice(0, 500) : '',
+      openHours: typeof body.openHours === 'string' ? body.openHours.slice(0, 180) : '',
+      tags: tags.filter((tag) => tag.trim()).slice(0, 12),
+      hiringActive: body.hiringActive === true || body.hiringActive === 'true',
+      image,
+    };
+    const query = auth.context.supabase.from('marketplace_records').update({ data: updatedData, updated_at: new Date().toISOString() }).eq('id', id).eq('kind', 'business');
+    if (auth.context.profile.role !== 'admin') query.eq('owner_id', auth.context.user.id);
+    const { error: updateError } = await query;
+    if (updateError) throw updateError;
+
+    if (uploadedPath && typeof row.data.image === 'string') {
+      try {
+        const previousPath = decodeURIComponent(new URL(row.data.image).pathname.split('/business-images/')[1] || '');
+        if (previousPath.startsWith(`${auth.context.user.id}/`)) await auth.context.supabase.storage.from('business-images').remove([previousPath]);
+      } catch { /* Keep the listing update successful if an old image cannot be cleaned up. */ }
+    }
+    return NextResponse.json({ success: true, data: { ...updatedData, id, ownerId: row.owner_id || undefined } });
   } catch (error) {
     if (uploadedPath) await auth.context.supabase.storage.from('business-images').remove([uploadedPath]).catch(() => undefined);
     return NextResponse.json({ success: false, error: databaseError(error) }, { status: 500 });

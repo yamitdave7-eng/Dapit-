@@ -60,8 +60,10 @@ export async function getBusinesses(search?: string, category?: string) {
     .map((business) => {
       const activeJobsCount = jobs.filter((job) => job.businessId === business.id).length;
       const activeEventsCount = events.filter((event) => event.businessId === business.id).length;
-      return { ...business, activeJobsCount, activeEventsCount, hiringActive: business.hiringActive || activeJobsCount > 0 };
-    });
+      const hasActiveAd = business.adPlacementExpiresAt ? new Date(business.adPlacementExpiresAt).getTime() > Date.now() : false;
+      return { ...business, adPlacement: hasActiveAd ? business.adPlacement : undefined, activeJobsCount, activeEventsCount, hiringActive: business.hiringActive || activeJobsCount > 0 };
+    })
+    .sort((first, second) => (second.adPlacement === 'spotlight' ? 2 : second.adPlacement === 'featured' ? 1 : 0) - (first.adPlacement === 'spotlight' ? 2 : first.adPlacement === 'featured' ? 1 : 0));
 }
 
 export async function getBusinessById(id: string) {
@@ -365,7 +367,7 @@ export function databaseError(error: unknown) {
 
 export async function getOwnedBusinesses(ownerId: string) {
   const supabase = await createClient();
-  const { data, error } = await supabase.from('marketplace_records').select('data').eq('kind', 'business').eq('owner_id', ownerId).order('created_at', { ascending: false });
+  const { data, error } = await supabase.from('marketplace_records').select('id,owner_id,data').eq('kind', 'business').eq('owner_id', ownerId).order('created_at', { ascending: false });
   if (error) throw error;
-  return (data || []).map((row) => row.data as Business);
+  return (data || []).map((row) => ({ ...(row.data as Business), id: row.id, ownerId: row.owner_id || undefined }));
 }

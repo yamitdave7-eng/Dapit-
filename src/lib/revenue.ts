@@ -7,6 +7,7 @@ export type RevenueSettings = {
   monthlyCompletedBookings: Record<BusinessScale, number>;
   averageTransactionAmount: Record<MoneyCurrency, Record<BusinessScale, number>>;
   monthlyAdPrice: Record<MoneyCurrency, Record<Exclude<AdvertisingPlan, 'none'>, number>>;
+  yearlyAdPrice: Record<MoneyCurrency, Record<Exclude<AdvertisingPlan, 'none'>, number>>;
 };
 
 export const defaultRevenueSettings: RevenueSettings = {
@@ -21,6 +22,10 @@ export const defaultRevenueSettings: RevenueSettings = {
     PHP: { featured: 500, spotlight: 1500 },
     USD: { featured: 10, spotlight: 30 },
   },
+  yearlyAdPrice: {
+    PHP: { featured: 5000, spotlight: 15000 },
+    USD: { featured: 100, spotlight: 300 },
+  },
 };
 
 export function validRevenueSettings(value: unknown): value is RevenueSettings {
@@ -32,5 +37,6 @@ export function validRevenueSettings(value: unknown): value is RevenueSettings {
     && (['PHP', 'USD'] as const).every((currency) =>
       (['small', 'medium', 'large'] as const).every((tier) => validAmount(settings.averageTransactionAmount?.[currency]?.[tier]))
       && (['featured', 'spotlight'] as const).every((plan) => validAmount(settings.monthlyAdPrice?.[currency]?.[plan]))
+      && (['featured', 'spotlight'] as const).every((plan) => validAmount(settings.yearlyAdPrice?.[currency]?.[plan]))
     ) && (['small', 'medium', 'large'] as const).every((tier) => validAmount(settings.monthlyCompletedBookings?.[tier]));
 }

@@ -21,6 +21,8 @@ import { PostJobModal } from '@/components/modals/PostJobModal';
 import { HostEventModal } from '@/components/modals/HostEventModal';
 import { CreatePostModal } from '@/components/modals/CreatePostModal';
 import { JoinTalentModal } from '@/components/modals/JoinTalentModal';
+import { EditBusinessModal } from '@/components/modals/EditBusinessModal';
+import { BusinessAdsModal } from '@/components/modals/BusinessAdsModal';
 import { PeopleDirectory } from '@/components/PeopleDirectory';
 import { MessagesView } from '@/components/MessagesView';
 import { MessageNotifications } from '@/components/MessageNotifications';
@@ -46,6 +48,8 @@ export default function Home() {
   const [people, setPeople] = useState<PublicMember[]>([]);
   const [messageRecipientId, setMessageRecipientId] = useState('');
   const [selectedBusiness, setSelectedBusiness] = useState<Business | null>(null);
+  const [businessToEdit, setBusinessToEdit] = useState<Business | null>(null);
+  const [businessAds, setBusinessAds] = useState<Business | null>(null);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [createModal, setCreateModal] = useState<CreateType | null>(null);
   const [loading, setLoading] = useState(true);
@@ -63,7 +67,7 @@ export default function Home() {
       ]);
       setProfile(me.success ? me.data : null);
       if (biz.success) setBusinesses(biz.data);
-      if (me.success && ['business_owner', 'admin'].includes(me.data?.role)) {
+      if (me.success && ['business_owner', 'resident', 'admin'].includes(me.data?.role)) {
         const owned = await fetch('/api/businesses?mine=true').then((response) => response.json());
         if (owned.success) setMyBusinesses(owned.data);
       }
@@ -132,6 +136,8 @@ export default function Home() {
   const selectBusinessById = (id: string) => { const item = businesses.find((business) => business.id === id); if (item) setSelectedBusiness(item); else switchTab('businesses'); };
   const matchesSearch = <T,>(item: T) => !searchQuery.trim() || JSON.stringify(item).toLowerCase().includes(searchQuery.trim().toLowerCase());
   const filteredBusinesses = businesses.filter(matchesSearch);
+  const filteredMyBusinesses = myBusinesses.filter(matchesSearch);
+  const canManageBusinesses = ['business_owner', 'resident', 'admin'].includes(profile?.role || '');
   const filteredEvents = events.filter(matchesSearch);
   const filteredJobs = jobs.filter(matchesSearch);
   const filteredTalent = talent.filter(matchesSearch);
@@ -180,11 +186,18 @@ export default function Home() {
         {activeTab === 'talent' && <section className="space-y-4"><div className="flex items-center justify-between rounded-2xl border border-emerald-900/10 bg-[#fcfdfc] p-5 dark:bg-[#1b2720]"><div><h1 className="text-2xl font-semibold">People & skills</h1><p className="mt-1 text-sm text-slate-500">Find independent professionals or share what you do.</p></div><button onClick={() => openCreate('talent')} className="rounded-xl bg-[#1d6b47] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#155538]">Join directory</button></div><PeopleDirectory people={filteredPeople} onChange={(updated) => setPeople((items) => items.map((item) => item.id === updated.id ? updated : item))} emptyMessage={searchQuery.trim() ? 'No members match this search. Try a name, role, location, or skill.' : undefined} /><div className="grid gap-4 md:grid-cols-2">{filteredTalent.map((person) => <TalentCard key={person.id} talent={person} onMessage={messageTalent} />)}</div></section>}
         {activeTab === 'messages' && <MessagesView profile={profile} people={people} onPeopleChange={(updated) => setPeople((items) => items.map((item) => item.id === updated.id ? updated : item))} startConversationWith={messageRecipientId} onSelectPeer={setMessageRecipientId} />}
         {activeTab === 'community' && <CommunityFeed posts={communityPosts} onOpenCreatePost={() => openCreate('post')} onPostLiked={(post) => setCommunityPosts((items) => items.map((item) => item.id === post.id ? post : item))} />}
-        {activeTab === 'dashboard' && (profile ? <DashboardView profile={profile} applications={applications} businesses={filteredBusinesses} events={filteredEvents} jobs={filteredJobs} savedJobCount={savedJobIds.length} onViewSavedJobs={() => { setJobsTabSaved(true); switchTab('jobs'); }} onUpdateAppStatus={updateStatus} onOpenCreate={openCreate} /> : <div className="rounded-2xl bg-[#fcfdfc] p-8 text-center dark:bg-[#1b2720]"><h1 className="text-xl font-semibold">Sign in to view your dashboard</h1><Link className="mt-4 inline-block rounded-xl bg-[#1d6b47] px-4 py-2 text-sm font-semibold text-white" href="/login">Sign in</Link></div>)}
+        {activeTab === 'dashboard' && (profile ? <DashboardView profile={profile} applications={applications} businesses={canManageBusinesses ? filteredMyBusinesses : filteredBusinesses} events={filteredEvents} jobs={filteredJobs} savedJobCount={savedJobIds.length} onViewSavedJobs={() => { setJobsTabSaved(true); switchTab('jobs'); }} onUpdateAppStatus={updateStatus} onOpenCreate={openCreate} onEditBusiness={setBusinessToEdit} onManageAds={setBusinessAds} /> : <div className="rounded-2xl bg-[#fcfdfc] p-8 text-center dark:bg-[#1b2720]"><h1 className="text-xl font-semibold">Sign in to view your dashboard</h1><Link className="mt-4 inline-block rounded-xl bg-[#1d6b47] px-4 py-2 text-sm font-semibold text-white" href="/login">Sign in</Link></div>)}
       </section>
       {activeTab !== 'all' && <aside className="hidden space-y-4 lg:block"><div className="rounded-2xl border border-emerald-900/10 bg-[#fcfdfc] p-5 dark:bg-[#1b2720]"><div className="flex items-center gap-2 text-sm font-semibold"><MapPin className="h-4 w-4 text-emerald-700" /> Browse nearby or anywhere</div><p className="mt-2 text-xs leading-5 text-slate-500">Search venues, services, events, work, or people. Listings can be local, hybrid, or remote.</p><div className="relative mt-4"><Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search DAPIT" className="site-search w-full rounded-xl border py-2 pl-9 pr-3 text-sm outline-none" /></div></div><div className="rounded-2xl border border-emerald-900/10 bg-[#fcfdfc] p-5 dark:bg-[#1b2720]"><h2 className="font-semibold">One place to find your next</h2><p className="mt-2 text-sm leading-6 text-slate-500">Venue. Service. Opportunity. Collaborator. DAPIT brings the local marketplace and professional network together.</p><button onClick={() => openCreate('business')} className="mt-4 w-full rounded-xl border border-emerald-900/15 px-3 py-2.5 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 dark:text-emerald-200">Add a listing</button></div><Link href="/login" className="block rounded-2xl border border-emerald-900/10 bg-emerald-50 p-5 text-sm font-semibold text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"><UsersRound className="mb-2 h-5 w-5" />{profile ? `Signed in as ${profile.display_name}` : 'Join DAPIT as Employee or Employer'}</Link></aside>}
     </main>
     <BusinessModal key={selectedBusiness?.id || 'none'} business={selectedBusiness} profile={profile} onClose={() => setSelectedBusiness(null)} jobs={jobs} events={events} onApplyJob={(job) => profile ? setSelectedJob(job) : router.push('/login?next=/')} onRsvpEvent={handleRsvp} onOpenConversation={(ownerId) => { setMessageRecipientId(ownerId); setSelectedBusiness(null); switchTab('messages'); }} />
+    {businessToEdit && <EditBusinessModal business={businessToEdit} onClose={() => setBusinessToEdit(null)} onSaved={(updated) => { setBusinesses((items) => items.map((item) => item.id === updated.id ? updated : item)); setMyBusinesses((items) => items.map((item) => item.id === updated.id ? updated : item)); }} />}
+    {businessAds && <BusinessAdsModal business={businessAds} onClose={() => setBusinessAds(null)} onActivated={(plan, expiresAt) => {
+      const updated = (business: Business) => ({ ...business, adPlacement: plan, adPlacementExpiresAt: expiresAt });
+      setBusinessAds((current) => current ? updated(current) : current);
+      setBusinesses((items) => items.map((item) => item.id === businessAds.id ? updated(item) : item));
+      setMyBusinesses((items) => items.map((item) => item.id === businessAds.id ? updated(item) : item));
+    }} />}
     <ApplyModal key={selectedJob?.id || 'none'} job={selectedJob} profile={profile} onClose={() => setSelectedJob(null)} onSuccess={(application) => setApplications((items) => [application, ...items])} />
     {createModal === 'business' && <RegisterBusinessModal onClose={() => setCreateModal(null)} onSuccess={(item) => { setBusinesses((items) => [item, ...items]); setMyBusinesses((items) => [item, ...items]); setSelectedBusiness(item); }} />}
     {createModal === 'job' && <PostJobModal businesses={profile?.role === 'business_owner' ? myBusinesses : businesses} onClose={() => setCreateModal(null)} onSuccess={(item) => { setJobs((items) => [item, ...items]); switchTab('jobs'); }} />}

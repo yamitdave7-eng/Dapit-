@@ -3,6 +3,7 @@
 import React from 'react';
 import { Business } from '@/types';
 import { MapPin, Star, Briefcase, Calendar, CheckCircle2 } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 
 interface BusinessCardProps {
   business: Business;
@@ -28,11 +29,12 @@ export const BusinessCard: React.FC<BusinessCardProps> = ({
           {business.category}
         </div>
         {business.isVerified && (
-          <div className="absolute top-3 right-3 bg-[#057642] text-white text-[11px] font-semibold px-2 py-0.5 rounded-full flex items-center space-x-1 shadow-xs">
+          <div className={`absolute right-3 ${business.adPlacement ? 'top-11' : 'top-3'} bg-[#057642] text-white text-[11px] font-semibold px-2 py-0.5 rounded-full flex items-center space-x-1 shadow-xs`}>
             <CheckCircle2 className="w-3 h-3" />
             <span>Verified</span>
           </div>
         )}
+        {business.adPlacement && <div className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-amber-950 shadow-sm"><Sparkles className="h-3 w-3" />{business.adPlacement === 'spotlight' ? 'Spotlight' : 'Featured'}</div>}
       </div>
 
       {/* Body Content */}

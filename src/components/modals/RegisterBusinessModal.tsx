@@ -21,7 +21,6 @@ export const RegisterBusinessModal: React.FC<RegisterBusinessModalProps> = ({
   const [neighborhood, setNeighborhood] = useState('University District');
   const [country, setCountry] = useState<'Philippines' | 'United States'>('Philippines');
   const [operatingTier, setOperatingTier] = useState<'small' | 'medium' | 'large'>('small');
-  const [adPlan, setAdPlan] = useState<'none' | 'featured' | 'spotlight'>('none');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [website, setWebsite] = useState('');
@@ -45,7 +44,7 @@ export const RegisterBusinessModal: React.FC<RegisterBusinessModalProps> = ({
         method: 'POST',
         body: (() => {
           const form = new FormData();
-          Object.entries({ name, category, tagline, description, address, neighborhood, country, operatingTier, adPlan, phone, email, website, openHours, tags: JSON.stringify(tags.split(',').map((tag) => tag.trim()).filter(Boolean)), hiringActive: String(hiringActive) }).forEach(([key, value]) => form.append(key, value));
+          Object.entries({ name, category, tagline, description, address, neighborhood, country, operatingTier, phone, email, website, openHours, tags: JSON.stringify(tags.split(',').map((tag) => tag.trim()).filter(Boolean)), hiringActive: String(hiringActive) }).forEach(([key, value]) => form.append(key, value));
           if (imageFile) form.append('imageFile', imageFile);
           return form;
         })(),
@@ -150,12 +149,11 @@ export const RegisterBusinessModal: React.FC<RegisterBusinessModalProps> = ({
           </div>
 
           <div className="rounded-2xl border border-emerald-900/10 bg-emerald-50/60 p-4 dark:border-white/10 dark:bg-emerald-950/20">
-            <h3 className="text-sm font-bold">Free listing and optional demo estimates</h3>
-            <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">Basic business listings are free. Country, activity scale, and an optional ad placement help the admin panel show demo projections. DAPIT does not charge or collect payment.</p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <h3 className="text-sm font-bold">Free business listing</h3>
+            <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">Posting your business is free. You can choose an optional featured ad or spotlight subscription later from your dashboard. Paid bookings and ad checkout are demo only; no real payment is collected.</p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <label className="text-xs font-semibold">Country<select value={country} onChange={(event) => setCountry(event.target.value as typeof country)} className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"><option>Philippines</option><option>United States</option></select></label>
               <label className="text-xs font-semibold">Business activity scale<select value={operatingTier} onChange={(event) => setOperatingTier(event.target.value as typeof operatingTier)} className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs capitalize text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
-              <label className="text-xs font-semibold">Optional ad placement<select value={adPlan} onChange={(event) => setAdPlan(event.target.value as typeof adPlan)} className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"><option value="none">No ad (free)</option><option value="featured">Featured ad</option><option value="spotlight">Spotlight ad</option></select></label>
             </div>
           </div>
 

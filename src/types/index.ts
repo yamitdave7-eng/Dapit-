@@ -14,6 +14,8 @@ export interface Business {
   /** Account that owns this listing, when created by a DAPIT member. */
   ownerId?: string;
   reviewsCount: number;
+  adPlacement?: 'featured' | 'spotlight';
+  adPlacementExpiresAt?: string;
   isVerified: boolean;
   openHours: string;
   tags: string[];
