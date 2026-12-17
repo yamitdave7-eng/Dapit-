@@ -16,6 +16,7 @@ import { TalentCard } from '@/components/TalentCard';
 import { CommunityFeed } from '@/components/CommunityFeed';
 import { DashboardView } from '@/components/DashboardView';
 import { MyBusinessesView } from '@/components/MyBusinessesView';
+import { EditProfileModal } from '@/components/modals/EditProfileModal';
 import { BusinessModal } from '@/components/BusinessModal';
 import { RegisterBusinessModal } from '@/components/modals/RegisterBusinessModal';
 import { PostJobModal } from '@/components/modals/PostJobModal';
@@ -51,6 +52,7 @@ export default function Home() {
   const [selectedBusiness, setSelectedBusiness] = useState<Business | null>(null);
   const [businessToEdit, setBusinessToEdit] = useState<Business | null>(null);
   const [businessAds, setBusinessAds] = useState<Business | null>(null);
+  const [editingProfile, setEditingProfile] = useState(false);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [createModal, setCreateModal] = useState<CreateType | null>(null);
   const [loading, setLoading] = useState(true);
@@ -157,7 +159,7 @@ export default function Home() {
   };
 
   return <div className="min-h-screen bg-[#f6f8f5] text-[#1b2a22] transition-colors dark:bg-[#131c17] dark:text-[#ecf3ee]">
-    <Navbar activeTab={activeTab} setActiveTab={switchTab} profile={profile} onSignOut={handleSignOut} onOpenCreate={openCreate} darkMode={darkMode} toggleDarkMode={toggleDarkMode} searchQuery={searchQuery} setSearchQuery={setSearchQuery} unreadMessageCount={unreadMessageCount} />
+    <Navbar activeTab={activeTab} setActiveTab={switchTab} profile={profile} onSignOut={handleSignOut} onEditProfile={() => setEditingProfile(true)} onOpenCreate={openCreate} darkMode={darkMode} toggleDarkMode={toggleDarkMode} searchQuery={searchQuery} setSearchQuery={setSearchQuery} unreadMessageCount={unreadMessageCount} />
     <MessageNotifications profile={profile} people={people} onUnreadCountChange={setUnreadMessageCount} onOpenMessage={(senderId) => { setMessageRecipientId(senderId); switchTab('messages'); }} />
     {notice && <div role="status" aria-live="polite" className="fixed right-4 top-20 z-[60] flex max-w-md items-start gap-3 rounded-2xl border border-emerald-900/10 bg-[#fcfdfc] px-4 py-3 text-sm shadow-xl dark:border-white/10 dark:bg-[#1b2720]"><span className="flex-1">{notice}</span><button type="button" onClick={() => setNotice('')} aria-label="Dismiss message" className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"><X className="h-4 w-4" /></button></div>}
     <main className={`mx-auto grid max-w-[1440px] gap-6 px-4 py-6 sm:px-6 lg:px-8 ${activeTab === 'all' ? 'grid-cols-1' : 'lg:grid-cols-[minmax(0,1fr)_300px]'}`}>
@@ -193,6 +195,7 @@ export default function Home() {
       {activeTab !== 'all' && <aside className="hidden space-y-4 lg:block"><div className="rounded-2xl border border-emerald-900/10 bg-[#fcfdfc] p-5 dark:bg-[#1b2720]"><div className="flex items-center gap-2 text-sm font-semibold"><MapPin className="h-4 w-4 text-emerald-700" /> Browse nearby or anywhere</div><p className="mt-2 text-xs leading-5 text-slate-500">Search venues, services, events, work, or people. Listings can be local, hybrid, or remote.</p><div className="relative mt-4"><Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search DAPIT" className="site-search w-full rounded-xl border py-2 pl-9 pr-3 text-sm outline-none" /></div></div><div className="rounded-2xl border border-emerald-900/10 bg-[#fcfdfc] p-5 dark:bg-[#1b2720]"><h2 className="font-semibold">One place to find your next</h2><p className="mt-2 text-sm leading-6 text-slate-500">Venue. Service. Opportunity. Collaborator. DAPIT brings the local marketplace and professional network together.</p><button onClick={() => openCreate('business')} className="mt-4 w-full rounded-xl border border-emerald-900/15 px-3 py-2.5 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 dark:text-emerald-200">Add a listing</button></div><Link href="/login" className="block rounded-2xl border border-emerald-900/10 bg-emerald-50 p-5 text-sm font-semibold text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"><UsersRound className="mb-2 h-5 w-5" />{profile ? `Signed in as ${profile.display_name}` : 'Join DAPIT as Employee or Employer'}</Link></aside>}
     </main>
     <BusinessModal key={selectedBusiness?.id || 'none'} business={selectedBusiness} profile={profile} onClose={() => setSelectedBusiness(null)} jobs={jobs} events={events} onApplyJob={(job) => profile ? setSelectedJob(job) : router.push('/login?next=/')} onRsvpEvent={handleRsvp} onOpenConversation={(ownerId) => { setMessageRecipientId(ownerId); setSelectedBusiness(null); switchTab('messages'); }} />
+    {editingProfile && profile && <EditProfileModal profile={profile} onClose={() => setEditingProfile(false)} onSaved={setProfile} />}
     {businessToEdit && <EditBusinessModal business={businessToEdit} onClose={() => setBusinessToEdit(null)} onSaved={(updated) => { setBusinesses((items) => items.map((item) => item.id === updated.id ? updated : item)); setMyBusinesses((items) => items.map((item) => item.id === updated.id ? updated : item)); }} />}
     {businessAds && <BusinessAdsModal business={businessAds} onClose={() => setBusinessAds(null)} onActivated={(plan, expiresAt) => {
       const updated = (business: Business) => ({ ...business, adPlacement: plan, adPlacementExpiresAt: expiresAt });
