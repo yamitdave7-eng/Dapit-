@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { ActiveTab } from '@/types';
 import type { AccountProfile } from '@/types/auth';
-import { BriefcaseBusiness, CalendarDays, ChevronDown, Compass, LayoutDashboard, LogOut, MessageCircle, MessageSquareText, Moon, Plus, Search, Store, Sun, UsersRound } from 'lucide-react';
+import { BriefcaseBusiness, CalendarDays, ChevronDown, Compass, LayoutDashboard, LogOut, MessageCircle, MessageSquareText, Moon, PenLine, Plus, Search, Store, Sun, UsersRound } from 'lucide-react';
 
 interface NavbarProps {
   activeTab: ActiveTab;
@@ -27,6 +27,7 @@ const navigation = [
   { tab: 'talent', label: 'Talent', icon: UsersRound },
   { tab: 'messages', label: 'Messages', icon: MessageSquareText },
   { tab: 'community', label: 'Community', icon: MessageCircle },
+  { tab: 'my-businesses', label: 'My Businesses', icon: PenLine },
   { tab: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
 ] as const;
 
@@ -35,6 +36,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, profile
   const [createOpen, setCreateOpen] = useState(false);
   const accountName = profile?.display_name || 'Your account';
   const avatar = profile?.avatar_url || '';
+  const visibleNavigation = navigation.filter(({ tab }) => tab !== 'my-businesses' || ['business_owner', 'resident', 'admin'].includes(profile?.role || ''));
 
   return <header className="sticky top-0 z-50 border-b border-[#e4e9e4] bg-white/95 shadow-[0_2px_12px_-10px_rgba(0,0,0,.22)] backdrop-blur-xl dark:border-[#304238] dark:bg-[#17221b]/95">
     <div className="mx-auto flex h-[68px] max-w-[1440px] items-center gap-4 px-4 sm:px-6">
@@ -43,7 +45,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, profile
       <label className="relative hidden min-w-40 max-w-sm flex-1 md:block"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-300" /><input aria-label="Search places, work, events, and people" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search DAPIT: places, work, people…" className="site-search w-full rounded-xl border py-2.5 pl-9 pr-3 text-sm outline-none" /></label>
 
       <nav aria-label="Main navigation" className="ml-auto hidden h-full items-center gap-1 lg:flex">
-        {navigation.map(({ tab, label, icon: Icon }) => <button key={tab} onClick={() => setActiveTab(tab)} className={`relative flex h-full min-w-[66px] flex-col items-center justify-center gap-1 px-2 text-[11px] font-semibold transition ${activeTab === tab ? 'text-[#17613f] dark:text-emerald-300' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}`}><span className="relative"><Icon className="h-[19px] w-[19px]" />{tab === 'messages' && unreadMessageCount > 0 && <span className="absolute -right-3 -top-2 grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">{unreadMessageCount > 9 ? '9+' : unreadMessageCount}</span>}</span><span>{label}</span>{activeTab === tab && <span className="nav-indicator absolute inset-x-2 bottom-0 h-[3px] rounded-t-full bg-[#17613f] dark:bg-emerald-300" />}</button>)}
+        {visibleNavigation.map(({ tab, label, icon: Icon }) => <button key={tab} onClick={() => setActiveTab(tab)} className={`relative flex h-full min-w-[66px] flex-col items-center justify-center gap-1 px-2 text-[11px] font-semibold transition ${activeTab === tab ? 'text-[#17613f] dark:text-emerald-300' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}`}><span className="relative"><Icon className="h-[19px] w-[19px]" />{tab === 'messages' && unreadMessageCount > 0 && <span className="absolute -right-3 -top-2 grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">{unreadMessageCount > 9 ? '9+' : unreadMessageCount}</span>}</span><span>{label}</span>{activeTab === tab && <span className="nav-indicator absolute inset-x-2 bottom-0 h-[3px] rounded-t-full bg-[#17613f] dark:bg-emerald-300" />}</button>)}
       </nav>
 
       <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-2">
@@ -55,7 +57,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, profile
         ].map(({ type, label, icon: Icon }) => <button key={type} onClick={() => { onOpenCreate(type as 'business' | 'event' | 'job' | 'post' | 'talent'); setCreateOpen(false); }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-slate-700 transition hover:bg-emerald-50 dark:text-slate-200 dark:hover:bg-[#26382d]"><Icon className="h-4 w-4 text-emerald-700 dark:text-emerald-300" />{label}</button>)}</div></>}</div>
       </div>
     </div>
-    <div className="flex gap-1 overflow-x-auto border-t border-slate-100 px-3 py-2 lg:hidden dark:border-slate-800">{navigation.map(({ tab, label }) => <button key={tab} onClick={() => setActiveTab(tab)} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${activeTab === tab ? 'bg-[#17613f] text-white' : 'bg-slate-100 text-slate-600 dark:bg-[#223128] dark:text-slate-300'}`}>{label}{tab === 'messages' && unreadMessageCount > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">{unreadMessageCount > 9 ? '9+' : unreadMessageCount}</span>}</button>)}</div>
+    <div className="flex gap-1 overflow-x-auto border-t border-slate-100 px-3 py-2 lg:hidden dark:border-slate-800">{visibleNavigation.map(({ tab, label }) => <button key={tab} onClick={() => setActiveTab(tab)} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${activeTab === tab ? 'bg-[#17613f] text-white' : 'bg-slate-100 text-slate-600 dark:bg-[#223128] dark:text-slate-300'}`}>{label}{tab === 'messages' && unreadMessageCount > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">{unreadMessageCount > 9 ? '9+' : unreadMessageCount}</span>}</button>)}</div>
     <div className="px-4 pb-2 md:hidden sm:px-6"><label className="relative block"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-300" /><input aria-label="Search places, work, events, and people" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search DAPIT: places, work, people…" className="site-search w-full rounded-xl border py-2 pl-9 pr-3 text-sm outline-none" /></label></div>
   </header>;
 };

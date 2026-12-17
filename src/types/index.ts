@@ -132,7 +132,7 @@ export interface TalentProfile {
   isAvailable: boolean;
 }
 
-export type ActiveTab = 'all' | 'businesses' | 'events' | 'jobs' | 'talent' | 'messages' | 'community' | 'dashboard';
+export type ActiveTab = 'all' | 'businesses' | 'events' | 'jobs' | 'talent' | 'messages' | 'community' | 'dashboard' | 'my-businesses';
 
 export interface DirectMessage {
   id: string;
