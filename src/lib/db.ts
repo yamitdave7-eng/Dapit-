@@ -232,6 +232,22 @@ export async function getAdminAnalytics() {
     ]);
     return { date: from.toISOString().slice(0, 10), users: newUsers, posts: newPosts, applications: newApplications, signIns: newSignIns };
   }));
+  const currentMonth = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
+  const months = await Promise.all(Array.from({ length: 12 }, async (_, index) => {
+    const from = new Date(Date.UTC(currentMonth.getUTCFullYear(), currentMonth.getUTCMonth() - 11 + index, 1));
+    const to = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 1));
+    const range: [string, 'gte' | 'lt', string][] = [['created_at', 'gte', from.toISOString()], ['created_at', 'lt', to.toISOString()]];
+    const [newUsers, newBusinesses, newPosts, newApplications, newSignIns, newLikes, newFollows] = await Promise.all([
+      count('profiles', range),
+      count('marketplace_records', [['kind', 'eq', 'business'], ...range]),
+      count('marketplace_records', [['kind', 'eq', 'community'], ...range]),
+      count('applications', range),
+      count('login_history', range),
+      count('record_interactions', [['interaction_type', 'eq', 'like'], ...range]),
+      count('social_connections', [['kind', 'eq', 'follow'], ...range]),
+    ]);
+    return { month: from.toISOString().slice(0, 7), users: newUsers, businesses: newBusinesses, posts: newPosts, applications: newApplications, signIns: newSignIns, likes: newLikes, follows: newFollows };
+  }));
   const { data: loginRows, error: loginError } = await supabase.from('login_history').select('id,user_id,email,created_at').order('created_at', { ascending: false }).limit(100);
   if (loginError) throw loginError;
   const loginUserIds = [...new Set((loginRows || []).map((row) => row.user_id))];
@@ -241,7 +257,7 @@ export async function getAdminAnalytics() {
   if (loginProfilesError) throw loginProfilesError;
   const profileById = new Map((loginProfiles || []).map((profile) => [profile.id, profile]));
   const recentSignIns = (loginRows || []).map((row) => ({ ...row, display_name: profileById.get(row.user_id)?.display_name || 'Former member', role: profileById.get(row.user_id)?.role || 'unknown' }));
-  return { totals: { users, listings, posts, applications, likes, followers, friendRequests, friends, signIns }, days, recentSignIns };
+  return { totals: { users, listings, posts, applications, likes, followers, friendRequests, friends, signIns }, days, months, recentSignIns };
 }
 
 export async function recordLoginEvent(userId: string, email: string) {

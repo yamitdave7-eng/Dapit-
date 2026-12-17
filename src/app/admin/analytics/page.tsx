@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, BriefcaseBusiness, CalendarDays, Heart, LoaderCircle, MessageCircle, UserPlus, UsersRound } from 'lucide-react';
 import { RevenuePanel } from '@/components/admin/RevenuePanel';
+import { MonthlyReportCharts, type MonthlyAnalytics } from '@/components/admin/MonthlyReportCharts';
 
-type Analytics = { totals: { users: number; listings: number; posts: number; applications: number; likes: number; followers: number; friendRequests: number; friends: number; signIns: number }; days: { date: string; users: number; posts: number; applications: number; signIns: number }[]; recentSignIns: { id: number; user_id: string; email: string; created_at: string; display_name: string; role: string }[] };
+type Analytics = { totals: { users: number; listings: number; posts: number; applications: number; likes: number; followers: number; friendRequests: number; friends: number; signIns: number }; days: { date: string; users: number; posts: number; applications: number; signIns: number }[]; months: MonthlyAnalytics[]; recentSignIns: { id: number; user_id: string; email: string; created_at: string; display_name: string; role: string }[] };
 type AppFeedback = { id: string; display_name: string; rating: number; message: string; created_at: string };
 type PagePerformance = { ttfb: number; domReady: number; load: number };
 const stats = [
@@ -58,12 +59,13 @@ export default function AdminAnalyticsPage() {
 
   return <main className="min-h-screen bg-[#f5f7f4] px-5 py-8 text-[#17251d] dark:bg-[#111a16] dark:text-[#edf4ef]"><div className="mx-auto max-w-7xl space-y-7">
     <header className="flex items-center justify-between"><Link href="/admin" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-emerald-800 dark:text-slate-300"><ArrowLeft className="h-4 w-4" /> Admin workspace</Link><span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">Admins only</span></header>
-    <section className="rounded-3xl bg-gradient-to-br from-[#174d37] to-[#102d22] p-7 text-white"><p className="text-sm font-semibold text-emerald-100">DAPIT overview</p><h1 className="mt-2 text-3xl font-semibold">Marketplace analytics</h1><p className="mt-2 text-sm text-emerald-100">Live totals and activity for the last seven days.</p></section>
+    <section className="rounded-3xl bg-gradient-to-br from-[#174d37] to-[#102d22] p-7 text-white"><p className="text-sm font-semibold text-emerald-100">DAPIT overview</p><h1 className="mt-2 text-3xl font-semibold">Marketplace analytics</h1><p className="mt-2 text-sm text-emerald-100">Live totals, monthly reports, and recent activity.</p></section>
     {error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
     {!data && !error && <div className="grid min-h-48 place-items-center"><LoaderCircle className="h-7 w-7 animate-spin text-emerald-700" /></div>}
     {data && <>
       <RevenuePanel />
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{stats.map(({ key, label, icon: Icon }) => <article key={key} className="ui-card rounded-2xl border border-[#e4e9e4] bg-white p-5 dark:border-[#304238] dark:bg-[#1b2821]"><Icon className="h-5 w-5 text-emerald-700 dark:text-emerald-300" /><p className="mt-4 text-sm text-slate-500">{label}</p><p className="mt-1 text-3xl font-semibold">{data.totals[key]}</p></article>)}</section>
+      <MonthlyReportCharts months={data.months} />
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Website performance for this page load">
         <article className="rounded-2xl border border-[#e4e9e4] bg-white p-5 dark:border-[#304238] dark:bg-[#1b2821]"><p className="text-sm text-slate-500">Average app rating</p><p className="mt-2 text-3xl font-semibold">{averageRating}<span className="ml-1 text-amber-500">★</span></p><p className="mt-1 text-xs text-slate-500">{feedback.length} member reviews</p></article>
         {[{ label: 'Server response', value: pageMetrics?.ttfb }, { label: 'Page ready', value: pageMetrics?.domReady }, { label: 'Page load event', value: pageMetrics?.load }].map((metric) => <article key={metric.label} className="rounded-2xl border border-[#e4e9e4] bg-white p-5 dark:border-[#304238] dark:bg-[#1b2821]"><p className="text-sm text-slate-500">{metric.label}</p><p className="mt-2 text-3xl font-semibold">{metric.value === undefined ? '—' : `${metric.value} ms`}</p><p className="mt-1 text-xs text-slate-500">This browser page load</p></article>)}
