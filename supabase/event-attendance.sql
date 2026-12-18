@@ -11,6 +11,10 @@ create table if not exists public.event_attendance (
 
 create index if not exists event_attendance_event_checked_in_idx
   on public.event_attendance (event_id, checked_in_at desc);
+create index if not exists event_attendance_user_idx
+  on public.event_attendance (user_id);
+create index if not exists event_attendance_checked_in_by_idx
+  on public.event_attendance (checked_in_by);
 
 alter table public.event_attendance enable row level security;
 revoke all on public.event_attendance from anon, authenticated;
