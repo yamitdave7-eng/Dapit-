@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Business, Job, Event } from '@/types';
 import type { AccountProfile } from '@/types/auth';
@@ -18,6 +18,8 @@ import {
   ArrowRight,
   MessageCircle,
   Send,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 
 interface BusinessModalProps {
@@ -54,6 +56,18 @@ export const BusinessModal: React.FC<BusinessModalProps> = ({
   const [inquiryMessage, setInquiryMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [inquiryError, setInquiryError] = useState('');
+  const [gallery, setGallery] = useState<{ businessId: string; index: number }>({ businessId: '', index: 0 });
+  const activeBusinessId = business?.id;
+  const photoCount = business ? new Set([...(business.images || []), business.image].filter(Boolean)).size : 0;
+
+  useEffect(() => {
+    if (!activeBusinessId || photoCount < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setInterval(() => setGallery((current) => ({
+      businessId: activeBusinessId,
+      index: current.businessId === activeBusinessId ? (current.index + 1) % photoCount : 1 % photoCount,
+    })), 5000);
+    return () => window.clearInterval(timer);
+  }, [activeBusinessId, photoCount]);
 
   if (!business) return null;
 
@@ -65,6 +79,9 @@ export const BusinessModal: React.FC<BusinessModalProps> = ({
   );
   const websiteHref = safeWebsiteUrl(business.website);
   const isOwnListing = Boolean(profile && business.ownerId && profile.id === business.ownerId);
+  const photos = [...new Set([...(business.images || []), business.image].filter(Boolean))];
+  const photoIndex = gallery.businessId === business.id ? gallery.index % photos.length : 0;
+  const showPhoto = (index: number) => setGallery({ businessId: business.id, index: (index + photos.length) % photos.length });
 
   const handleSendInquiry = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,11 +138,19 @@ export const BusinessModal: React.FC<BusinessModalProps> = ({
         {/* Header Cover */}
         <div className="relative h-60 w-full shrink-0 bg-slate-100 dark:bg-[#131c17]">
           <img
-            src={business.image}
-            alt={business.name}
-            className="w-full h-full object-cover"
+            key={photos[photoIndex] || business.image}
+            src={photos[photoIndex] || business.image}
+            alt={`${business.name} photo ${photoIndex + 1} of ${photos.length}`}
+            className="h-full w-full object-cover transition-opacity duration-500"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent" />
+
+          {photos.length > 1 && <>
+            <button type="button" onClick={() => showPhoto(photoIndex - 1)} aria-label="Previous business photo" className="absolute left-3 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white backdrop-blur transition hover:bg-black/75"><ChevronLeft className="h-5 w-5" /></button>
+            <button type="button" onClick={() => showPhoto(photoIndex + 1)} aria-label="Next business photo" className="absolute right-3 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white backdrop-blur transition hover:bg-black/75"><ChevronRight className="h-5 w-5" /></button>
+            <div className="absolute right-4 top-4 rounded-full bg-black/50 px-2.5 py-1 text-[11px] font-semibold text-white" aria-live="polite">{photoIndex + 1} / {photos.length}</div>
+            <div className="absolute left-1/2 top-4 z-10 flex -translate-x-1/2 gap-1.5">{photos.map((photo, index) => <button key={`${index}-${photo}`} type="button" onClick={() => showPhoto(index)} aria-label={`Show business photo ${index + 1}`} aria-current={photoIndex === index} className={`h-1.5 rounded-full transition-all ${photoIndex === index ? 'w-5 bg-white' : 'w-1.5 bg-white/55 hover:bg-white/85'}`} />)}</div>
+          </>}
 
           {/* Close button */}
           <button

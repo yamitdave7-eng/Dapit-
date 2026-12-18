@@ -10,6 +10,8 @@ export interface Business {
   email: string;
   website: string;
   image: string;
+  /** Additional listing photos; `image` remains the primary card/cover photo. */
+  images?: string[];
   rating: number;
   /** Account that owns this listing, when created by a DAPIT member. */
   ownerId?: string;

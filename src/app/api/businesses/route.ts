@@ -12,6 +12,28 @@ async function isValidImageFile(file: File) {
   return false;
 }
 
+function parseImageList(value: unknown): string[] | null {
+  let parsed = value;
+  if (typeof value === 'string') {
+    try { parsed = JSON.parse(value); } catch { return null; }
+  }
+  if (parsed === undefined) return [];
+  if (!Array.isArray(parsed) || parsed.length > 8 || parsed.some((item) => typeof item !== 'string' || item.length > 2048)) return null;
+  return [...new Set(parsed as string[])];
+}
+
+function ownedBusinessPhotoPath(url: string, userId: string) {
+  try {
+    const parsed = new URL(url);
+    const configuredOrigin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || '').origin;
+    const marker = '/storage/v1/object/public/business-images/';
+    if (parsed.origin !== configuredOrigin || !parsed.pathname.includes(marker)) return null;
+    const path = decodeURIComponent(parsed.pathname.slice(parsed.pathname.indexOf(marker) + marker.length));
+    if (!path.startsWith(`${userId}/`) || path.includes('..')) return null;
+    return path;
+  } catch { return null; }
+}
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
@@ -39,9 +61,9 @@ export async function POST(request: NextRequest) {
   try {
     const multipart = request.headers.get('content-type')?.includes('multipart/form-data') || false;
     const form = multipart ? await request.formData() : null;
-    const body: Record<string, FormDataEntryValue | unknown> = form
+    const body = (form
       ? Object.fromEntries([...form.entries()].filter(([key]) => key !== 'imageFile'))
-      : await request.json();
+      : await request.json()) as Record<string, unknown>;
     const imageFile = form?.get('imageFile');
     if (!body.name || !body.category || !body.address) {
       return NextResponse.json({ success: false, error: 'Name, category, and address are required' }, { status: 400 });
@@ -52,7 +74,11 @@ export async function POST(request: NextRequest) {
     if (imageFile instanceof File && imageFile.size > 5 * 1024 * 1024) return NextResponse.json({ success: false, error: 'Choose an image smaller than 5 MB.' }, { status: 413 });
     if (imageFile instanceof File && !['image/jpeg', 'image/png', 'image/webp'].includes(imageFile.type)) return NextResponse.json({ success: false, error: 'Upload a JPG, PNG, or WebP image.' }, { status: 415 });
     if (imageFile instanceof File && (!imageFile.size || !await isValidImageFile(imageFile))) return NextResponse.json({ success: false, error: 'That file does not look like a valid image. Choose a JPG, PNG, or WebP photo.' }, { status: 415 });
-    let image = typeof body.image === 'string' ? body.image : '';
+    const requestedImages = parseImageList(body.images);
+    if (requestedImages === null || requestedImages.some((url) => !ownedBusinessPhotoPath(url, auth.context.user.id))) {
+      return NextResponse.json({ success: false, error: 'Business photos must come from your DAPIT photo upload.' }, { status: 400 });
+    }
+    let image = requestedImages[0] || (typeof body.image === 'string' ? body.image : '');
     if (imageFile instanceof File) {
       const extension = imageFile.type === 'image/jpeg' ? 'jpg' : imageFile.type.slice('image/'.length);
       uploadedPath = `${auth.context.user.id}/${randomUUID()}.${extension}`;
@@ -62,6 +88,8 @@ export async function POST(request: NextRequest) {
       if (uploadError) throw new Error(uploadError.message.includes('Bucket not found') ? 'Business photo storage is not set up yet. Run supabase/business-images.sql in Supabase first.' : uploadError.message);
       image = auth.context.supabase.storage.from('business-images').getPublicUrl(uploadedPath).data.publicUrl;
     }
+    const images = [...(imageFile instanceof File ? [image] : []), ...requestedImages].slice(0, 8);
+    if (!images.length && image) images.push(image);
     let tags: string[] = ['Local Business', 'Community'];
     if (typeof body.tags === 'string') {
       try { const parsed: unknown = JSON.parse(body.tags); tags = Array.isArray(parsed) ? parsed.filter((tag): tag is string => typeof tag === 'string') : body.tags.split(',').map((tag) => tag.trim()); }
@@ -79,6 +107,7 @@ export async function POST(request: NextRequest) {
       email: typeof body.email === 'string' && body.email.trim() ? body.email.trim().slice(0, 254) : auth.context.user.email || '',
       website: String(body.website || ''),
       image: image || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80',
+      images,
       openHours: String(body.openHours || 'By appointment'),
       tags: tags.filter((tag) => typeof tag === 'string' && tag.trim()).slice(0, 12),
       hiringActive: body.hiringActive === true || body.hiringActive === 'true',
@@ -108,9 +137,9 @@ export async function PATCH(request: NextRequest) {
   try {
     const multipart = request.headers.get('content-type')?.includes('multipart/form-data') || false;
     const form = multipart ? await request.formData() : null;
-    const body: Record<string, FormDataEntryValue | unknown> = form
+    const body = (form
       ? Object.fromEntries([...form.entries()].filter(([key]) => key !== 'imageFile'))
-      : await request.json();
+      : await request.json()) as Record<string, unknown>;
     const id = typeof body.id === 'string' ? body.id : '';
     if (!id) return NextResponse.json({ success: false, error: 'Choose a business listing to edit.' }, { status: 400 });
 
@@ -133,7 +162,15 @@ export async function PATCH(request: NextRequest) {
     if (imageFile instanceof File && !['image/jpeg', 'image/png', 'image/webp'].includes(imageFile.type)) return NextResponse.json({ success: false, error: 'Upload a JPG, PNG, or WebP image.' }, { status: 415 });
     if (imageFile instanceof File && (!imageFile.size || !await isValidImageFile(imageFile))) return NextResponse.json({ success: false, error: 'That file does not look like a valid image.' }, { status: 415 });
 
-    let image = typeof row.data.image === 'string' ? row.data.image : '';
+    const oldImages: string[] = [...new Set([
+      ...(Array.isArray(row.data.images) ? (row.data.images as unknown[]).filter((item: unknown): item is string => typeof item === 'string') : []),
+      ...(typeof row.data.image === 'string' ? [row.data.image] : []),
+    ])];
+    const requestedImages: string[] | null = body.images === undefined ? oldImages : parseImageList(body.images);
+    if (requestedImages === null || requestedImages.some((url) => !oldImages.includes(url) && !ownedBusinessPhotoPath(url, auth.context.user.id))) {
+      return NextResponse.json({ success: false, error: 'Business photos must come from your DAPIT photo upload.' }, { status: 400 });
+    }
+    let image = requestedImages[0] || (typeof row.data.image === 'string' ? row.data.image : '');
     if (imageFile instanceof File) {
       const extension = imageFile.type === 'image/jpeg' ? 'jpg' : imageFile.type.slice('image/'.length);
       uploadedPath = `${auth.context.user.id}/${randomUUID()}.${extension}`;
@@ -143,6 +180,8 @@ export async function PATCH(request: NextRequest) {
       if (uploadError) throw new Error(uploadError.message.includes('Bucket not found') ? 'Business photo storage is not set up yet. Run supabase/business-images.sql first.' : uploadError.message);
       image = auth.context.supabase.storage.from('business-images').getPublicUrl(uploadedPath).data.publicUrl;
     }
+    const images: string[] = [...(imageFile instanceof File ? [image] : []), ...requestedImages].slice(0, 8);
+    if (!images.length && image) images.push(image);
 
     const existingTags = Array.isArray(row.data.tags) ? row.data.tags : [];
     let tags: string[] = existingTags.filter((tag: unknown): tag is string => typeof tag === 'string');
@@ -167,17 +206,16 @@ export async function PATCH(request: NextRequest) {
       tags: tags.filter((tag) => tag.trim()).slice(0, 12),
       hiringActive: body.hiringActive === true || body.hiringActive === 'true',
       image,
+      images,
     };
     const query = auth.context.supabase.from('marketplace_records').update({ data: updatedData, updated_at: new Date().toISOString() }).eq('id', id).eq('kind', 'business');
     if (auth.context.profile.role !== 'admin') query.eq('owner_id', auth.context.user.id);
     const { error: updateError } = await query;
     if (updateError) throw updateError;
 
-    if (uploadedPath && typeof row.data.image === 'string') {
-      try {
-        const previousPath = decodeURIComponent(new URL(row.data.image).pathname.split('/business-images/')[1] || '');
-        if (previousPath.startsWith(`${auth.context.user.id}/`)) await auth.context.supabase.storage.from('business-images').remove([previousPath]);
-      } catch { /* Keep the listing update successful if an old image cannot be cleaned up. */ }
+    const removedPhotoPaths = oldImages.filter((url) => !images.includes(url)).map((url) => ownedBusinessPhotoPath(url, auth.context.user.id)).filter((path): path is string => Boolean(path));
+    if (removedPhotoPaths.length) {
+      await auth.context.supabase.storage.from('business-images').remove(removedPhotoPaths).catch(() => undefined);
     }
     return NextResponse.json({ success: true, data: { ...updatedData, id, ownerId: row.owner_id || undefined } });
   } catch (error) {

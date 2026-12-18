@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ImagePlus, LoaderCircle, Store, X } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { LoaderCircle, X } from 'lucide-react';
 import type { Business } from '@/types';
+import { BusinessPhotoEditor } from '@/components/BusinessPhotoEditor';
+import { uploadBusinessPhotos } from '@/lib/business-photos';
 
 const categories: Business['category'][] = ['Café & Dining', 'Retail & Goods', 'Tech & Innovation', 'Services & Trades', 'Arts & Culture', 'Wellness & Fitness'];
 
@@ -19,42 +21,25 @@ export function EditBusinessModal({ business, onClose, onSaved }: { business: Bu
   const [openHours, setOpenHours] = useState(business.openHours || '');
   const [tags, setTags] = useState((business.tags || []).join(', '));
   const [hiringActive, setHiringActive] = useState(Boolean(business.hiringActive));
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState(business.image || '');
+  const [savedPhotos, setSavedPhotos] = useState(() => [...new Set([...(business.images || []), business.image].filter(Boolean))].slice(0, 8));
+  const [newPhotoFiles, setNewPhotoFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const previewObjectUrl = useRef('');
-
-  useEffect(() => () => { if (previewObjectUrl.current) URL.revokeObjectURL(previewObjectUrl.current); }, []);
-
-  function choosePhoto(file?: File) {
-    if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setError('Choose a JPG, PNG, or WebP photo under 5 MB.');
-      return;
-    }
-    if (previewObjectUrl.current) URL.revokeObjectURL(previewObjectUrl.current);
-    previewObjectUrl.current = URL.createObjectURL(file);
-    setImageFile(file);
-    setPreview(previewObjectUrl.current);
-    setError('');
-  }
-
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     setBusy(true); setError('');
+    let uploaded: Awaited<ReturnType<typeof uploadBusinessPhotos>> | undefined;
     try {
-      const form = new FormData();
-      const fields = { id: business.id, name, category, tagline, description, address, neighborhood, phone, email, website, openHours, tags: JSON.stringify(tags.split(',').map((tag) => tag.trim()).filter(Boolean)), hiringActive: String(hiringActive) };
-      Object.entries(fields).forEach(([key, value]) => form.append(key, value));
-      if (imageFile) form.append('imageFile', imageFile);
-      const response = await fetch('/api/businesses', { method: 'PATCH', body: form });
+      uploaded = await uploadBusinessPhotos(newPhotoFiles);
+      const images = [...savedPhotos, ...uploaded.urls];
+      const response = await fetch('/api/businesses', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: business.id, name, category, tagline, description, address, neighborhood, phone, email, website, openHours, tags: tags.split(',').map((tag) => tag.trim()).filter(Boolean), hiringActive, images }) });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || 'Could not save the business listing.');
       onSaved(result.data as Business);
       onClose();
     } catch (caught) {
+      await uploaded?.remove();
       setError(caught instanceof Error ? caught.message : 'Could not save the business listing.');
     } finally { setBusy(false); }
   }
@@ -65,10 +50,7 @@ export function EditBusinessModal({ business, onClose, onSaved }: { business: Bu
     <section role="dialog" aria-modal="true" aria-labelledby="edit-business-title" className="my-auto w-full max-w-3xl overflow-hidden rounded-3xl border border-[#e4e9e4] bg-white text-[#17251d] shadow-2xl dark:border-[#304238] dark:bg-[#1b2821] dark:text-[#edf4ef]">
       <header className="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-4 dark:border-slate-700 sm:px-7"><div><p className="text-xs font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Business workspace</p><h2 id="edit-business-title" className="mt-1 text-xl font-semibold">Edit your listing</h2></div><button type="button" onClick={onClose} aria-label="Close editor" className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"><X className="h-5 w-5" /></button></header>
       <form onSubmit={save} className="max-h-[82vh] space-y-5 overflow-y-auto p-5 sm:p-7">
-        <div className="grid gap-4 md:grid-cols-[220px_1fr]">
-          <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-slate-100 dark:bg-[#142019]">{preview ? <img src={preview} alt={`${name || 'Business'} listing preview`} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><Store className="h-9 w-9 text-emerald-700" /></div>}<label className="absolute inset-x-2 bottom-2 inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-black/65 px-3 py-2.5 text-xs font-bold text-white backdrop-blur"><ImagePlus className="h-4 w-4" />{imageFile ? 'Choose another photo' : 'Upload or replace photo'}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => { choosePhoto(event.target.files?.[0]); event.currentTarget.value = ''; }} /></label></div>
-          <div className="flex flex-col justify-center rounded-2xl bg-emerald-50/70 p-4 dark:bg-emerald-950/20"><h3 className="text-sm font-semibold">Make the first impression count</h3><p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">Add a clear photo, current hours, and an easy way for people to contact you. Photos can be JPG, PNG, or WebP up to 5 MB.</p><p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Your saved listing photo stays in place until you upload a replacement.</p></div>
-        </div>
+        <BusinessPhotoEditor initialPhotos={[...new Set([...(business.images || []), business.image].filter(Boolean))]} onChange={(photos, files) => { setSavedPhotos(photos); setNewPhotoFiles(files); setError(''); }} />
         <div className="grid gap-4 sm:grid-cols-2"><label className="text-xs font-semibold">Business name<input required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} className={inputClass} /></label><label className="text-xs font-semibold">Category<select value={category} onChange={(event) => setCategory(event.target.value as Business['category'])} className={inputClass}>{categories.map((item) => <option key={item}>{item}</option>)}</select></label></div>
         <div className="grid gap-4 sm:grid-cols-2"><label className="text-xs font-semibold">Short tagline<input maxLength={180} value={tagline} onChange={(event) => setTagline(event.target.value)} className={inputClass} /></label><label className="text-xs font-semibold">Neighborhood<input maxLength={120} value={neighborhood} onChange={(event) => setNeighborhood(event.target.value)} className={inputClass} /></label></div>
         <label className="block text-xs font-semibold">Street address<input required maxLength={240} value={address} onChange={(event) => setAddress(event.target.value)} className={inputClass} /></label>

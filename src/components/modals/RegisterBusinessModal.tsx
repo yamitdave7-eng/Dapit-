@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Business } from '@/types';
 import { X, Store } from 'lucide-react';
+import { BusinessPhotoEditor } from '@/components/BusinessPhotoEditor';
+import { uploadBusinessPhotos } from '@/lib/business-photos';
 
 interface RegisterBusinessModalProps {
   onClose: () => void;
@@ -27,37 +29,35 @@ export const RegisterBusinessModal: React.FC<RegisterBusinessModalProps> = ({
   const [openHours, setOpenHours] = useState('Mon-Sat: 8:00 AM - 7:00 PM');
   const [tags, setTags] = useState('Local, Community, Eco-friendly');
   const [hiringActive, setHiringActive] = useState(false);
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState('');
+  const [newPhotoFiles, setNewPhotoFiles] = useState<File[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => () => { if (imagePreview) URL.revokeObjectURL(imagePreview); }, [imagePreview]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    let uploaded: Awaited<ReturnType<typeof uploadBusinessPhotos>> | undefined;
 
     try {
+      uploaded = await uploadBusinessPhotos(newPhotoFiles);
+      const images = uploaded.urls;
       const res = await fetch('/api/businesses', {
         method: 'POST',
-        body: (() => {
-          const form = new FormData();
-          Object.entries({ name, category, tagline, description, address, neighborhood, country, operatingTier, phone, email, website, openHours, tags: JSON.stringify(tags.split(',').map((tag) => tag.trim()).filter(Boolean)), hiringActive: String(hiringActive) }).forEach(([key, value]) => form.append(key, value));
-          if (imageFile) form.append('imageFile', imageFile);
-          return form;
-        })(),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, category, tagline, description, address, neighborhood, country, operatingTier, phone, email, website, openHours, tags: tags.split(',').map((tag) => tag.trim()).filter(Boolean), hiringActive, images }),
       });
 
       const json = await res.json();
-      if (json.success) {
+      if (res.ok && json.success) {
         onSuccess(json.data);
         onClose();
       } else {
+        await uploaded.remove();
         setError(json.error || 'Failed to register business');
       }
     } catch (err) {
+      await uploaded?.remove();
       console.error(err);
       setError('Could not connect. Check your connection and try again.');
     } finally {
@@ -85,27 +85,7 @@ export const RegisterBusinessModal: React.FC<RegisterBusinessModalProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-slate-900 dark:text-white">
-          <div>
-            <label className="mb-2 block text-xs font-bold text-slate-700 dark:text-slate-300">Business photos</label>
-            <div className="grid gap-3 sm:grid-cols-[160px_minmax(0,1fr)]">
-              <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-dashed border-emerald-900/20 bg-emerald-50 dark:border-white/15 dark:bg-[#142019]">
-                {imagePreview ? <img src={imagePreview} alt="Business photo preview" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center px-3 text-center text-xs text-slate-500"><Store className="mb-2 h-6 w-6 text-emerald-700" />Photo preview</div>}
-              </div>
-              <div className="flex flex-col justify-center rounded-2xl bg-slate-50 p-4 dark:bg-[#142019]">
-                <p className="text-sm font-semibold">Show customers what makes your place special</p>
-                <p className="mt-1 text-xs leading-5 text-slate-500">Upload a JPG, PNG, or WebP photo, up to 5 MB.</p>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <label className="inline-flex cursor-pointer items-center rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">{imageFile ? 'Choose another' : 'Upload a photo'}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    if (!file) return;
-                    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) { setError('Choose a JPG, PNG, or WebP photo smaller than 5 MB.'); event.target.value = ''; return; }
-                    setError(''); setImageFile(file); setImagePreview(URL.createObjectURL(file)); event.currentTarget.value = '';
-                  }} /></label>
-                  {imageFile && <button type="button" onClick={() => { setImageFile(null); setImagePreview(''); }} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-slate-600 dark:text-slate-300">Remove photo</button>}
-                </div>
-              </div>
-            </div>
-          </div>
+          <BusinessPhotoEditor allowEmpty onChange={(_, files) => { setNewPhotoFiles(files); setError(''); }} />
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Business Name *</label>
             <input
