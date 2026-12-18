@@ -86,17 +86,37 @@ export async function createBusiness(data: Omit<Business, 'id' | 'rating' | 'rev
 }
 
 export async function getEvents(search?: string, category?: string, userId?: string) {
-  const events = isConfigured() ? await listRecords<Event>('event') : [...initialEvents];
-  if (!isConfigured() || !userId) {
-    return events.filter((event) => (!category || category === 'All' || event.category === category) && matchesSearch(event, search));
+  if (!isConfigured()) {
+    return [...initialEvents].filter((event) => (!category || category === 'All' || event.category === category) && matchesSearch(event, search));
   }
+
   const supabase = await createClient();
-  const { data: rsvps, error } = await supabase.from('record_interactions').select('record_id').eq('interaction_type', 'rsvp').eq('user_id', userId);
+  const { data: rows, error } = await supabase.from('marketplace_records')
+    .select('id,owner_id,data').eq('kind', 'event').order('created_at', { ascending: false });
   if (error) throw error;
-  const attending = new Set((rsvps || []).map((item) => item.record_id));
-  return events
-    .filter((event) => (!category || category === 'All' || event.category === category) && matchesSearch(event, search))
-    .map((event) => ({ ...event, attendees: attending.has(event.id) ? [userId] : [] }));
+  let isAdmin = false;
+  if (userId) {
+    const { data: account, error: accountError } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle();
+    if (accountError) throw accountError;
+    isAdmin = account?.role === 'admin';
+  }
+  const events = (rows || []).map((row) => ({
+    ...(row.data as Event),
+    id: row.id,
+    isOrganizer: Boolean(userId && (row.owner_id === userId || isAdmin)),
+  }));
+  const filteredEvents = events.filter((event) => (!category || category === 'All' || event.category === category) && matchesSearch(event, search));
+  if (!userId || !filteredEvents.length) return filteredEvents;
+
+  const eventIds = filteredEvents.map((event) => event.id);
+  const { data: rsvps, error: rsvpError } = await supabase.from('record_interactions').select('record_id,user_id')
+    .eq('interaction_type', 'rsvp').in('record_id', eventIds);
+  if (rsvpError) throw rsvpError;
+  const attending = new Set((rsvps || []).filter((rsvp) => rsvp.user_id === userId).map((rsvp) => rsvp.record_id));
+  const counts = new Map<string, number>();
+  for (const rsvp of rsvps || []) counts.set(rsvp.record_id, (counts.get(rsvp.record_id) || 0) + 1);
+  return filteredEvents
+    .map((event) => ({ ...event, attendees: attending.has(event.id) ? [userId] : [], rsvpCount: event.isOrganizer ? (counts.get(event.id) || 0) : event.rsvpCount }));
 }
 
 export async function createEvent(data: Omit<Event, 'id' | 'rsvpCount' | 'attendees'>, ownerId: string) {
@@ -132,7 +152,7 @@ export async function createJob(data: Omit<Job, 'id' | 'postedAt' | 'applicantsC
 }
 
 function mapApplication(row: ApplicationRow): Application {
-  return { ...(row.data as Omit<Application, 'id' | 'status' | 'appliedAt'>), id: row.id, status: row.status, appliedAt: row.created_at } as Application;
+  return { ...(row.data as Omit<Application, 'id' | 'status' | 'appliedAt'>), applicantUserId: row.applicant_id, id: row.id, status: row.status, appliedAt: row.created_at } as Application;
 }
 
 export async function getApplications() {
@@ -140,7 +160,16 @@ export async function getApplications() {
   const supabase = await createClient();
   const { data, error } = await supabase.from('applications').select('id,job_id,applicant_id,data,status,created_at').order('created_at', { ascending: false });
   if (error) throw error;
-  return ((data || []) as ApplicationRow[]).map(mapApplication);
+  const applications = ((data || []) as ApplicationRow[]).map(mapApplication);
+  const userIds = [...new Set(applications.map((application) => application.applicantUserId).filter((id): id is string => Boolean(id)))];
+  if (!userIds.length) return applications;
+  const { data: profiles, error: profileError } = await supabase.from('profiles').select('id,display_name,role').in('id', userIds);
+  if (profileError) throw profileError;
+  const profileMap = new Map((profiles || []).map((profile) => [profile.id, profile]));
+  return applications.map((application) => {
+    const currentProfile = application.applicantUserId ? profileMap.get(application.applicantUserId) : undefined;
+    return currentProfile ? { ...application, applicantName: currentProfile.display_name, applicantRole: currentProfile.role } : application;
+  });
 }
 
 export async function createApplication(data: Omit<Application, 'id' | 'appliedAt' | 'status'>, applicantId: string) {
@@ -163,17 +192,34 @@ export async function updateApplicationStatus(id: string, status: Application['s
 }
 
 export async function getCommunityPosts(category?: string, userId?: string) {
-  const posts = isConfigured() ? await listRecords<CommunityPost>('community') : [...initialCommunityPosts];
+  let posts: CommunityPost[];
+  let supabase: Awaited<ReturnType<typeof createClient>> | null = null;
+  if (isConfigured()) {
+    supabase = await createClient();
+    const { data: rows, error } = await supabase.from('marketplace_records').select('id,owner_id,data').eq('kind', 'community').order('created_at', { ascending: false });
+    if (error) throw error;
+    posts = (rows || []).map((row) => ({ ...(row.data as CommunityPost), id: row.id, authorId: row.owner_id || undefined }));
+    const authorIds = [...new Set(posts.map((post) => post.authorId).filter((id): id is string => Boolean(id)))];
+    if (userId && authorIds.length) {
+      const { data: profiles, error: profileError } = await supabase.from('profiles').select('id,display_name,role,avatar_url').in('id', authorIds);
+      if (profileError) throw profileError;
+      const profileMap = new Map((profiles || []).map((profile) => [profile.id, profile]));
+      posts = posts.map((post) => {
+        const currentProfile = post.authorId ? profileMap.get(post.authorId) : undefined;
+        return currentProfile ? { ...post, authorName: currentProfile.display_name, authorRole: currentProfile.role, authorAvatar: currentProfile.avatar_url || '' } : post;
+      });
+    }
+  } else {
+    posts = [...initialCommunityPosts];
+  }
   let liked = new Set<string>();
-  if (isConfigured() && userId) {
-    const supabase = await createClient();
+  if (supabase && userId) {
     const { data, error } = await supabase.from('record_interactions').select('record_id').eq('interaction_type', 'like').eq('user_id', userId);
     if (error) throw error;
     liked = new Set((data || []).map((item) => item.record_id));
   }
   let commentCounts = new Map<string, number>();
-  if (isConfigured() && userId) {
-    const supabase = await createClient();
+  if (supabase && userId) {
     const { data: commentRows } = await supabase.from('community_comments').select('post_id');
     const counts = new Map<string, number>();
     for (const row of commentRows || []) counts.set(row.post_id, (counts.get(row.post_id) || 0) + 1);
@@ -183,7 +229,7 @@ export async function getCommunityPosts(category?: string, userId?: string) {
 }
 
 export async function createCommunityPost(data: Omit<CommunityPost, 'id' | 'likes' | 'commentsCount' | 'createdAt'>, ownerId: string) {
-  return insertRecord<CommunityPost>('community', { ...data, likes: 0, commentsCount: 0, createdAt: new Date().toISOString() }, ownerId);
+  return insertRecord<CommunityPost>('community', { ...data, authorId: ownerId, likes: 0, commentsCount: 0, createdAt: new Date().toISOString() }, ownerId);
 }
 
 export async function likeCommunityPost(postId: string, userId: string) {
@@ -305,13 +351,23 @@ export async function setSocialConnection(actorId: string, targetId: string, kin
   if (error) throw error; return 'pending';
 }
 
-export async function getTalentProfiles(search?: string, role?: string) {
+export async function getTalentProfiles(search?: string, role?: string, userId?: string) {
   let profiles: TalentProfile[];
   if (isConfigured()) {
     const supabase = await createClient();
     const { data, error } = await supabase.from('marketplace_records').select('id,owner_id,data').eq('kind', 'talent').order('created_at', { ascending: false });
     if (error) throw error;
     profiles = (data || []).map((row) => ({ ...(row.data as TalentProfile), id: row.id, userId: row.owner_id || undefined }));
+    const ownerIds = [...new Set(profiles.map((profile) => profile.userId).filter((id): id is string => Boolean(id)))];
+    if (userId && ownerIds.length) {
+      const { data: accountProfiles, error: profileError } = await supabase.from('profiles').select('id,display_name,avatar_url').in('id', ownerIds);
+      if (profileError) throw profileError;
+      const currentProfiles = new Map((accountProfiles || []).map((profile) => [profile.id, profile]));
+      profiles = profiles.map((profile) => {
+        const currentProfile = profile.userId ? currentProfiles.get(profile.userId) : undefined;
+        return currentProfile ? { ...profile, name: currentProfile.display_name, avatar: currentProfile.avatar_url || '' } : profile;
+      });
+    }
   } else {
     profiles = [...initialTalent];
   }

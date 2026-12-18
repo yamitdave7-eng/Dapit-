@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Event } from '@/types';
+import { Event, EventAttendee } from '@/types';
 import {
   Calendar,
   Clock,
@@ -10,11 +10,15 @@ import {
   Ticket,
   Search,
   Building2,
+  ChevronDown,
+  CircleCheck,
+  LoaderCircle,
+  UserRoundCheck,
 } from 'lucide-react';
 
 interface EventsSectionProps {
   events: Event[];
-  userEmail: string;
+  userId: string;
   onRsvp: (event: Event) => void;
   onSelectBusiness: (businessId: string) => void;
   onOpenHostEvent: () => void;
@@ -22,13 +26,56 @@ interface EventsSectionProps {
 
 export const EventsSection: React.FC<EventsSectionProps> = ({
   events,
-  userEmail,
+  userId,
   onRsvp,
   onSelectBusiness,
   onOpenHostEvent,
 }) => {
   const [selectedFilter, setSelectedFilter] = useState<string>('All');
   const [search, setSearch] = useState<string>('');
+  const [attendeeEventId, setAttendeeEventId] = useState<string | null>(null);
+  const [attendeesByEvent, setAttendeesByEvent] = useState<Record<string, EventAttendee[]>>({});
+  const [loadingAttendees, setLoadingAttendees] = useState<string | null>(null);
+  const [updatingAttendee, setUpdatingAttendee] = useState<string | null>(null);
+  const [attendeeMessage, setAttendeeMessage] = useState<{ eventId: string; text: string } | null>(null);
+
+  const toggleAttendeeList = async (eventId: string) => {
+    if (attendeeEventId === eventId) { setAttendeeEventId(null); return; }
+    setAttendeeEventId(eventId);
+    setAttendeeMessage(null);
+    setLoadingAttendees(eventId);
+    try {
+      const response = await fetch(`/api/events/${eventId}/attendees`);
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Could not load registrations.');
+      setAttendeesByEvent((items) => ({ ...items, [eventId]: result.data.attendees }));
+    } catch (error) {
+      setAttendeeMessage({ eventId, text: error instanceof Error ? error.message : 'Could not load registrations.' });
+    } finally { setLoadingAttendees(null); }
+  };
+
+  const setAttendeeCheckIn = async (eventId: string, attendee: EventAttendee) => {
+    const key = `${eventId}:${attendee.userId}`;
+    setUpdatingAttendee(key);
+    setAttendeeMessage(null);
+    try {
+      const response = await fetch(`/api/events/${eventId}/attendees`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: attendee.userId, checkedIn: !attendee.checkedInAt }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Could not update check-in.');
+      setAttendeesByEvent((items) => ({
+        ...items,
+        [eventId]: (items[eventId] || []).map((item) => item.userId === attendee.userId
+          ? { ...item, checkedInAt: result.data.checkedIn ? new Date().toISOString() : null }
+          : item),
+      }));
+    } catch (error) {
+      setAttendeeMessage({ eventId, text: error instanceof Error ? error.message : 'Could not update check-in.' });
+    } finally { setUpdatingAttendee(null); }
+  };
 
   const filterOptions = [
     'All',
@@ -124,7 +171,7 @@ export const EventsSection: React.FC<EventsSectionProps> = ({
       ) : (
         <div className="space-y-3">
           {filtered.map((evt) => {
-            const isAttending = evt.attendees.includes(userEmail);
+            const isAttending = evt.attendees.includes(userId);
             const dateObj = new Date(evt.date);
             const monthStr = dateObj.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
             const dayStr = dateObj.toLocaleDateString('en-US', { day: '2-digit' });
@@ -132,8 +179,9 @@ export const EventsSection: React.FC<EventsSectionProps> = ({
             return (
               <div
                 key={evt.id}
-                className="ui-card bg-white dark:bg-[#20262e] rounded-2xl border border-[#e8e6df] dark:border-[#2e3742] p-5 shadow-xs hover:border-[#057642] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                className="ui-card bg-white dark:bg-[#20262e] rounded-2xl border border-[#e8e6df] dark:border-[#2e3742] p-5 shadow-xs hover:border-[#057642] transition-all flex flex-col gap-4"
               >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start space-x-4">
                   {/* Calendar Date Block */}
                   <div className="bg-[#f4f2ee] dark:bg-slate-800 rounded-xl p-2.5 text-center min-w-13 border border-[#e8e6df] dark:border-[#2e3742] shrink-0">
@@ -198,6 +246,35 @@ export const EventsSection: React.FC<EventsSectionProps> = ({
                     {isAttending ? 'Attending ✓' : 'RSVP Free'}
                   </button>
                 </div>
+                </div>
+                {evt.isOrganizer && <section className="border-t border-slate-100 pt-3 dark:border-slate-700">
+                  <button type="button" onClick={() => void toggleAttendeeList(evt.id)} aria-expanded={attendeeEventId === evt.id} className="inline-flex items-center gap-2 rounded-xl border border-emerald-800/15 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-50 dark:border-emerald-300/20 dark:text-emerald-200 dark:hover:bg-white/[0.06]">
+                    <UserRoundCheck className="h-4 w-4" />
+                    Manage attendees
+                    {attendeeEventId === evt.id ? <ChevronDown className="h-3.5 w-3.5 rotate-180" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                  </button>
+                  {attendeeEventId === evt.id && <div className="mt-3 rounded-2xl bg-slate-50 p-4 dark:bg-white/[0.035]">
+                    {loadingAttendees === evt.id ? <p className="flex items-center gap-2 py-3 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" /> Loading registrations…</p> : <>
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div><h4 className="text-sm font-semibold">Registered attendees</h4><p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Mark each registered member when they arrive.</p></div>
+                        <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-[#202624] dark:text-slate-200">{(attendeesByEvent[evt.id] || []).filter((attendee) => attendee.checkedInAt).length} of {(attendeesByEvent[evt.id] || []).length} checked in</span>
+                      </div>
+                      {attendeeMessage?.eventId === evt.id && <p role="alert" className="mb-3 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{attendeeMessage.text}</p>}
+                      {attendeesByEvent[evt.id]?.length ? <ul className="divide-y divide-slate-200 dark:divide-slate-700">
+                        {attendeesByEvent[evt.id].map((attendee) => <li key={attendee.userId} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            {attendee.avatarUrl ? <img src={attendee.avatarUrl} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" /> : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">{attendee.displayName.charAt(0).toUpperCase()}</span>}
+                            <span className="min-w-0"><span className="block truncate text-sm font-semibold">{attendee.displayName}</span><span className="block text-[11px] capitalize text-slate-500 dark:text-slate-400">{attendee.role}</span></span>
+                          </div>
+                          <button type="button" disabled={updatingAttendee === `${evt.id}:${attendee.userId}`} onClick={() => void setAttendeeCheckIn(evt.id, attendee)} className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold disabled:opacity-50 ${attendee.checkedInAt ? 'bg-emerald-100 text-emerald-900 hover:bg-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:bg-emerald-900/60' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-[#202624] dark:text-slate-200 dark:hover:bg-white/10'}`}>
+                            {updatingAttendee === `${evt.id}:${attendee.userId}` ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <CircleCheck className="h-3.5 w-3.5" />}
+                            {attendee.checkedInAt ? 'Checked in' : 'Mark attended'}
+                          </button>
+                        </li>)}
+                      </ul> : <p className="rounded-xl border border-dashed border-slate-300 px-3 py-5 text-center text-sm text-slate-500 dark:border-slate-600 dark:text-slate-400">No one has registered yet.</p>}
+                    </>}
+                  </div>}
+                </section>}
               </div>
             );
           })}

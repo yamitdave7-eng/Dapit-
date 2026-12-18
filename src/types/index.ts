@@ -41,6 +41,17 @@ export interface Event {
   rsvpCount: number;
   capacity: number;
   attendees: string[];
+  /** True only for the event owner or an administrator viewing this response. */
+  isOrganizer?: boolean;
+}
+
+export interface EventAttendee {
+  userId: string;
+  displayName: string;
+  avatarUrl: string;
+  role: string;
+  registeredAt: string;
+  checkedInAt: string | null;
 }
 
 export interface Job {
@@ -69,6 +80,7 @@ export interface Application {
   businessId: string;
   businessName: string;
   applicantName: string;
+  applicantUserId?: string;
   applicantEmail: string;
   applicantPhone: string;
   applicantRole: string;
@@ -83,6 +95,8 @@ export interface Application {
 
 export interface CommunityPost {
   id: string;
+  /** Profile identity used to resolve the latest author details. */
+  authorId?: string;
   authorName: string;
   authorRole: string;
   authorAvatar: string;

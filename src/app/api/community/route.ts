@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
       content: body.content.trim(),
       authorName: auth.context.profile.display_name,
       authorRole: auth.context.profile.role,
-      authorAvatar: auth.context.profile.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
+      authorAvatar: auth.context.profile.avatar_url || '',
       category: body.category || 'Announcement',
       tags,
     }, auth.context.user.id);

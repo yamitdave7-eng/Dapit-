@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createTalentProfile, databaseError, getTalentProfiles } from '@/lib/db';
-import { isAuthFailure, requireAccount } from '@/lib/api-auth';
+import { getOptionalAccountId, isAuthFailure, requireAccount } from '@/lib/api-auth';
 
 export async function GET(request: NextRequest) {
   try {
@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get('search') || undefined;
     const role = searchParams.get('role') || undefined;
 
-    const talent = await getTalentProfiles(search, role);
+    const talent = await getTalentProfiles(search, role, await getOptionalAccountId());
     return NextResponse.json({ success: true, data: talent });
   } catch (error) {
     return NextResponse.json({ success: false, error: databaseError(error) }, { status: 500 });

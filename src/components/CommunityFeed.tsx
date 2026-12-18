@@ -2,17 +2,22 @@
 
 import React, { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import type { CommunityComment, CommunityPost } from '@/types';
+import type { CommunityComment, CommunityPost, PublicMember } from '@/types';
+import type { AccountProfile } from '@/types/auth';
 import { ChevronDown, Heart, MessageSquare, Plus, Send } from 'lucide-react';
 
 interface CommunityFeedProps {
   posts: CommunityPost[];
+  profile: AccountProfile | null;
+  people: PublicMember[];
   onOpenCreatePost: () => void;
   onPostLiked: (post: CommunityPost) => void;
 }
 
 export const CommunityFeed: React.FC<CommunityFeedProps> = ({
   posts,
+  profile,
+  people,
   onOpenCreatePost,
   onPostLiked,
 }) => {
@@ -25,6 +30,18 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
   const [loadingComments, setLoadingComments] = useState<string | null>(null);
   const [sendingComment, setSendingComment] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ postId: string; text: string } | null>(null);
+
+  const getLiveProfile = (userId?: string) => {
+    if (!userId) return null;
+    if (profile?.id === userId) return profile;
+    return people.find((person) => person.id === userId) || null;
+  };
+  const getAuthorName = (userId: string | undefined, fallback: string) => getLiveProfile(userId)?.display_name || fallback;
+  const getAuthorRole = (userId: string | undefined, fallback: string) => getLiveProfile(userId)?.role || fallback;
+  const getAuthorAvatar = (userId: string | undefined, fallback: string) => {
+    const author = getLiveProfile(userId);
+    return author ? author.avatar_url || '' : fallback;
+  };
 
   const categories = ['All', 'Announcement', 'Collaboration', 'Local Recommendation', 'Question'];
 
@@ -134,14 +151,12 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
             {/* Author info */}
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center space-x-3">
-                <img
-                  src={post.authorAvatar}
-                  alt={post.authorName}
-                  className="w-10 h-10 rounded-full object-cover border border-emerald-100 dark:border-slate-700"
-                />
+                {getAuthorAvatar(post.authorId, post.authorAvatar)
+                  ? <img src={getAuthorAvatar(post.authorId, post.authorAvatar)} alt={getAuthorName(post.authorId, post.authorName)} className="w-10 h-10 rounded-full object-cover border border-emerald-100 dark:border-slate-700" />
+                  : <span className="grid h-10 w-10 place-items-center rounded-full border border-emerald-100 bg-emerald-50 text-sm font-bold text-emerald-800 dark:border-slate-700 dark:bg-emerald-950 dark:text-emerald-200">{getAuthorName(post.authorId, post.authorName).charAt(0).toUpperCase()}</span>}
                 <div>
                   <div className="flex items-center space-x-2">
-                    <span className="font-bold text-slate-900 dark:text-white text-sm">{post.authorName}</span>
+                    <span className="font-bold text-slate-900 dark:text-white text-sm">{getAuthorName(post.authorId, post.authorName)}</span>
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
                         categoryBadgeColors[post.category] || 'bg-slate-100 text-slate-700'
@@ -150,7 +165,7 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
                       {post.category}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{post.authorRole} • {post.createdAt}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{getAuthorRole(post.authorId, post.authorRole)} • {post.createdAt}</p>
                 </div>
               </div>
             </div>
@@ -201,8 +216,10 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
               {loadingComments === post.id ? <p className="py-3 text-center text-sm text-slate-500">Loading replies…</p> : <>
                 <div className="max-h-72 space-y-3 overflow-y-auto">
                   {(comments[post.id] || []).map((comment) => <article key={comment.id} className="flex gap-2.5">
-                    {comment.avatarUrl ? <img src={comment.avatarUrl} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" /> : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100">{comment.authorName.charAt(0).toUpperCase()}</span>}
-                    <div className="min-w-0 flex-1 rounded-2xl bg-slate-50 px-3 py-2.5 dark:bg-[#142019]"><div className="flex items-center justify-between gap-2"><span className="truncate text-xs font-semibold">{comment.authorName}</span><time className="shrink-0 text-[10px] text-slate-400">{new Date(comment.createdAt).toLocaleDateString()}</time></div><p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-slate-700 dark:text-slate-300">{comment.body}</p></div>
+                    {getAuthorAvatar(comment.userId, comment.avatarUrl)
+                      ? <img src={getAuthorAvatar(comment.userId, comment.avatarUrl)} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
+                      : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100">{getAuthorName(comment.userId, comment.authorName).charAt(0).toUpperCase()}</span>}
+                    <div className="min-w-0 flex-1 rounded-2xl bg-slate-50 px-3 py-2.5 dark:bg-[#142019]"><div className="flex items-center justify-between gap-2"><span className="truncate text-xs font-semibold">{getAuthorName(comment.userId, comment.authorName)}</span><time className="shrink-0 text-[10px] text-slate-400">{new Date(comment.createdAt).toLocaleDateString()}</time></div><p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-slate-700 dark:text-slate-300">{comment.body}</p></div>
                   </article>)}
                   {!comments[post.id]?.length && <p className="py-2 text-center text-xs text-slate-500">No replies yet. Start the conversation.</p>}
                 </div>
