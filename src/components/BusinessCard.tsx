@@ -34,7 +34,7 @@ export const BusinessCard: React.FC<BusinessCardProps> = ({
             <span>Verified</span>
           </div>
         )}
-        {business.adPlacement && <div className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-amber-950 shadow-sm"><Sparkles className="h-3 w-3" />{business.adPlacement === 'spotlight' ? 'Spotlight' : 'Featured'}</div>}
+        {business.adPlacement && <div className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wide text-amber-950 shadow-sm"><Sparkles className="h-3 w-3" />{business.adPlacement === 'spotlight' ? 'Featured + Spotlight' : 'Featured'}</div>}
       </div>
 
       {/* Body Content */}

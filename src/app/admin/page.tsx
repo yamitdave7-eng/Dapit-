@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, BarChart3, BriefcaseBusiness, CalendarDays, LoaderCircle, ShieldCheck, Store, Trash2, UsersRound, WandSparkles } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type { AccountRole } from '@/types/auth';
+import { AdManagementPanel } from '@/components/admin/AdManagementPanel';
 
 type AdminState = {
   summary: { users: number; applications: number; records: Record<string, number> };
@@ -82,6 +83,8 @@ export default function AdminPage() {
           { label: 'Jobs & projects', value: state.summary.records.job || 0, icon: BriefcaseBusiness },
           { label: 'Applications', value: state.summary.applications, icon: CalendarDays },
         ].map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-[#e4e9e4] bg-white p-5 dark:border-[#304238] dark:bg-[#1b2821]"><Icon className="h-5 w-5 text-emerald-700 dark:text-emerald-300" /><p className="mt-4 text-sm text-slate-500 dark:text-slate-400">{label}</p><p className="mt-1 text-3xl font-semibold tracking-tight">{value}</p></div>)}</section>
+
+        <AdManagementPanel />
 
         <section className="overflow-hidden rounded-2xl border border-[#e4e9e4] bg-white dark:border-[#304238] dark:bg-[#1b2821]"><div className="border-b border-[#e4e9e4] px-5 py-4 dark:border-[#304238]"><h2 className="font-semibold">Member accounts</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Change account roles. Admin access can only be assigned here by an administrator.</p></div><div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-[#142019] dark:text-slate-400"><tr><th className="px-5 py-3">Member</th><th className="px-5 py-3">Location</th><th className="px-5 py-3">Role</th><th className="px-5 py-3">Joined</th></tr></thead><tbody>{state.users.map((user) => <tr key={user.id} className="border-t border-slate-100 dark:border-slate-700"><td className="px-5 py-3 font-medium">{user.display_name}{user.id === currentUserId && <span className="ml-2 text-xs text-slate-400">You</span>}</td><td className="px-5 py-3 text-slate-500 dark:text-slate-400">{user.location || '—'}</td><td className="px-5 py-3"><select aria-label={`Role for ${user.display_name}`} value={user.role} disabled={busy || user.id === currentUserId} onChange={(event) => changeRole(user.id, event.target.value as AccountRole)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-[#142019]">{Object.entries(roleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td><td className="px-5 py-3 text-xs text-slate-500 dark:text-slate-400">{new Date(user.created_at).toLocaleDateString()}</td></tr>)}</tbody></table>{state.users.length === 0 && <p className="px-5 py-8 text-sm text-slate-500">No member accounts yet.</p>}</div></section>
 

@@ -14,6 +14,7 @@ import {
 type RecordKind = 'business' | 'event' | 'job' | 'community' | 'talent';
 type MarketplaceRow = { id: string; kind: RecordKind; owner_id: string | null; data: Record<string, unknown> };
 type ApplicationRow = { id: string; job_id: string; applicant_id: string; data: Record<string, unknown>; status: Application['status']; created_at: string };
+type ActiveAdPlacementRow = { business_id: string; plan: NonNullable<Business['adPlacement']>; expires_at: string; display_order: number };
 
 const isConfigured = () => Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 const makeId = (prefix: string) => `${prefix}-${randomUUID()}`;
@@ -46,13 +47,25 @@ function matchesSearch(value: unknown, search?: string) {
   return Object.values(value as Record<string, unknown>).some((entry) => String(Array.isArray(entry) ? entry.join(' ') : entry ?? '').toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
 }
 
+async function getActiveAdPlacements(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const { data, error } = await supabase.from('business_ad_placements')
+    .select('business_id,plan,expires_at,display_order').order('display_order', { ascending: true });
+  if (error) throw error;
+  return new Map(((data || []) as ActiveAdPlacementRow[]).map((placement) => [placement.business_id, placement]));
+}
+
 export async function getBusinesses(search?: string, category?: string) {
   let businesses: Business[];
+  let adPlacements = new Map<string, ActiveAdPlacementRow>();
   if (isConfigured()) {
     const supabase = await createClient();
-    const { data, error } = await supabase.from('marketplace_records').select('id,owner_id,data').eq('kind', 'business').order('created_at', { ascending: false });
+    const [{ data, error }, placements] = await Promise.all([
+      supabase.from('marketplace_records').select('id,owner_id,data').eq('kind', 'business').order('created_at', { ascending: false }),
+      getActiveAdPlacements(supabase),
+    ]);
     if (error) throw error;
     businesses = (data as MarketplaceRow[]).map((row) => ({ ...(row.data as unknown as Business), ownerId: row.owner_id || undefined }));
+    adPlacements = placements;
   } else {
     businesses = [...initialBusinesses];
   }
@@ -64,10 +77,14 @@ export async function getBusinesses(search?: string, category?: string) {
     .map((business) => {
       const activeJobsCount = jobs.filter((job) => job.businessId === business.id).length;
       const activeEventsCount = events.filter((event) => event.businessId === business.id).length;
-      const hasActiveAd = business.adPlacementExpiresAt ? new Date(business.adPlacementExpiresAt).getTime() > Date.now() : false;
-      return { ...business, adPlacement: hasActiveAd ? business.adPlacement : undefined, activeJobsCount, activeEventsCount, hiringActive: business.hiringActive || activeJobsCount > 0 };
+      const placement = adPlacements.get(business.id);
+      return { ...business, adPlacement: placement?.plan, adPlacementExpiresAt: placement?.expires_at, adDisplayOrder: placement?.display_order, activeJobsCount, activeEventsCount, hiringActive: business.hiringActive || activeJobsCount > 0 };
     })
-    .sort((first, second) => (second.adPlacement === 'spotlight' ? 2 : second.adPlacement === 'featured' ? 1 : 0) - (first.adPlacement === 'spotlight' ? 2 : first.adPlacement === 'featured' ? 1 : 0));
+    .sort((first, second) => {
+      const firstRank = first.adPlacement === 'spotlight' ? 2 : first.adPlacement === 'featured' ? 1 : 0;
+      const secondRank = second.adPlacement === 'spotlight' ? 2 : second.adPlacement === 'featured' ? 1 : 0;
+      return secondRank - firstRank || (firstRank ? (first.adDisplayOrder || 0) - (second.adDisplayOrder || 0) : second.rating - first.rating);
+    });
 }
 
 export async function getBusinessById(id: string) {
@@ -447,7 +464,13 @@ export function databaseError(error: unknown) {
 
 export async function getOwnedBusinesses(ownerId: string) {
   const supabase = await createClient();
-  const { data, error } = await supabase.from('marketplace_records').select('id,owner_id,data').eq('kind', 'business').eq('owner_id', ownerId).order('created_at', { ascending: false });
+  const [{ data, error }, adPlacements] = await Promise.all([
+    supabase.from('marketplace_records').select('id,owner_id,data').eq('kind', 'business').eq('owner_id', ownerId).order('created_at', { ascending: false }),
+    getActiveAdPlacements(supabase),
+  ]);
   if (error) throw error;
-  return (data || []).map((row) => ({ ...(row.data as Business), id: row.id, ownerId: row.owner_id || undefined }));
+  return (data || []).map((row) => {
+    const placement = adPlacements.get(row.id);
+    return { ...(row.data as Business), id: row.id, ownerId: row.owner_id || undefined, adPlacement: placement?.plan, adPlacementExpiresAt: placement?.expires_at, adDisplayOrder: placement?.display_order };
+  });
 }

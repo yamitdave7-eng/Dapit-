@@ -66,6 +66,10 @@ export const LocalLensSection: React.FC<LocalLensSectionProps> = ({
   });
 
   const sorted = [...filtered].sort((a, b) => {
+    const rank = (business: Business) => business.adPlacement === 'spotlight' ? 2 : business.adPlacement === 'featured' ? 1 : 0;
+    const placementDifference = rank(b) - rank(a);
+    if (placementDifference) return placementDifference;
+    if (rank(a) && a.adDisplayOrder !== b.adDisplayOrder) return (a.adDisplayOrder || 0) - (b.adDisplayOrder || 0);
     if (sortBy === 'rating') return b.rating - a.rating;
     if (sortBy === 'reviews') return b.reviewsCount - a.reviewsCount;
     return a.name.localeCompare(b.name);

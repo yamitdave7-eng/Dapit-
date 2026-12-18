@@ -16,6 +16,7 @@ export interface Business {
   reviewsCount: number;
   adPlacement?: 'featured' | 'spotlight';
   adPlacementExpiresAt?: string;
+  adDisplayOrder?: number;
   isVerified: boolean;
   openHours: string;
   tags: string[];

@@ -23,10 +23,10 @@ export async function GET(request: NextRequest) {
       const businesses = auth.context.profile.role === 'admin'
         ? await getBusinesses(search, category)
         : await getOwnedBusinesses(auth.context.user.id);
-      return NextResponse.json({ success: true, data: businesses });
+      return NextResponse.json({ success: true, data: businesses }, { headers: { 'Cache-Control': 'no-store' } });
     }
     const businesses = await getBusinesses(search, category);
-    return NextResponse.json({ success: true, data: businesses });
+    return NextResponse.json({ success: true, data: businesses }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     return NextResponse.json({ success: false, error: databaseError(error) }, { status: 500 });
   }
