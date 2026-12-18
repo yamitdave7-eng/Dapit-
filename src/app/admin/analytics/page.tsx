@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, BriefcaseBusiness, CalendarDays, Heart, LoaderCircle, MessageCircle, UserPlus, UsersRound } from 'lucide-react';
 import { RevenuePanel } from '@/components/admin/RevenuePanel';
 import { MonthlyReportCharts, type MonthlyAnalytics } from '@/components/admin/MonthlyReportCharts';
+import { FinancialLedger } from '@/components/admin/FinancialLedger';
+import { PromoCodesSection } from '@/components/PromoCodesSection';
 
 type Analytics = { totals: { users: number; listings: number; posts: number; applications: number; likes: number; followers: number; friendRequests: number; friends: number; signIns: number }; days: { date: string; users: number; posts: number; applications: number; signIns: number }[]; months: MonthlyAnalytics[]; recentSignIns: { id: number; user_id: string; email: string; created_at: string; display_name: string; role: string }[] };
 type AppFeedback = { id: string; display_name: string; rating: number; message: string; created_at: string };
@@ -63,6 +65,8 @@ export default function AdminAnalyticsPage() {
     {error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
     {!data && !error && <div className="grid min-h-48 place-items-center"><LoaderCircle className="h-7 w-7 animate-spin text-emerald-700" /></div>}
     {data && <>
+      <FinancialLedger />
+      <PromoCodesSection manage />
       <RevenuePanel />
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{stats.map(({ key, label, icon: Icon }) => <article key={key} className="ui-card rounded-2xl border border-[#e4e9e4] bg-white p-5 dark:border-[#304238] dark:bg-[#1b2821]"><Icon className="h-5 w-5 text-emerald-700 dark:text-emerald-300" /><p className="mt-4 text-sm text-slate-500">{label}</p><p className="mt-1 text-3xl font-semibold">{data.totals[key]}</p></article>)}</section>
       <MonthlyReportCharts months={data.months} />

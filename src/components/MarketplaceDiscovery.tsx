@@ -3,9 +3,11 @@
 import type { Dispatch, SetStateAction } from 'react';
 import Link from 'next/link';
 import type { ActiveTab, Business } from '@/types';
+import type { AccountRole } from '@/types/auth';
 import { ArrowRight, BriefcaseBusiness, CalendarDays, Compass, MessageCircle, Search, Store, UsersRound } from 'lucide-react';
 import { BusinessCard } from '@/components/BusinessCard';
 import { SpotlightShowcase } from '@/components/SpotlightShowcase';
+import { PromoCodesSection } from '@/components/PromoCodesSection';
 
 interface MarketplaceDiscoveryProps {
   businesses: Business[];
@@ -15,6 +17,7 @@ interface MarketplaceDiscoveryProps {
   onSelectBusiness: (business: Business) => void;
   onOpenCreate: () => void;
   isSignedIn?: boolean;
+  accountRole?: AccountRole | null;
 }
 
 const paths = [
@@ -25,7 +28,7 @@ const paths = [
   { tab: 'community' as const, label: 'Community', detail: 'Ideas, questions, local tips', icon: MessageCircle },
 ];
 
-export function MarketplaceDiscovery({ businesses, searchQuery, setSearchQuery, setActiveTab, onSelectBusiness, onOpenCreate, isSignedIn = false }: MarketplaceDiscoveryProps) {
+export function MarketplaceDiscovery({ businesses, searchQuery, setSearchQuery, setActiveTab, onSelectBusiness, onOpenCreate, isSignedIn = false, accountRole = null }: MarketplaceDiscoveryProps) {
   const rank = (business: Business) => business.adPlacement === 'spotlight' ? 2 : business.adPlacement === 'featured' ? 1 : 0;
   const featured = [...businesses].sort((a, b) => rank(b) - rank(a) || (rank(a) ? (a.adDisplayOrder || 0) - (b.adDisplayOrder || 0) : b.rating - a.rating)).slice(0, 4);
   const spotlight = businesses.filter((business) => business.adPlacement === 'spotlight')
@@ -66,6 +69,8 @@ export function MarketplaceDiscovery({ businesses, searchQuery, setSearchQuery, 
     <nav aria-label="Explore marketplace categories" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
       {paths.map(({ tab, label, detail, icon: Icon }) => <button key={tab} type="button" onClick={() => setActiveTab(tab)} className="group flex min-h-[82px] items-center gap-3 rounded-2xl border border-[#e5ebe4] bg-[#fcfdfc] px-4 py-3 text-left transition hover:-translate-y-0.5 hover:border-emerald-700/25 hover:shadow-sm dark:border-white/10 dark:bg-[#1b2720]"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#edf5ee] text-[#286441] transition group-hover:bg-[#dfecdf] dark:bg-emerald-950/70 dark:text-emerald-300"><Icon className="h-5 w-5" /></span><span className="min-w-0"><span className="block truncate text-sm font-semibold">{label}</span><span className="mt-1 block truncate text-[11px] text-slate-500">{detail}</span></span></button>)}
     </nav>
+
+    <PromoCodesSection allowRedeem={accountRole==='student'||accountRole==='resident'} />
 
     <section className="space-y-4">
       <header className="flex items-end justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-[.14em] text-emerald-800 dark:text-emerald-300">Made for your neighborhood</p><h2 className="mt-1 text-2xl font-semibold tracking-tight sm:text-[28px]">Featured businesses</h2><p className="mt-1 text-sm text-slate-500">Active advertisers appear first, followed by local favorites.</p></div><button type="button" onClick={() => setActiveTab('businesses')} className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-[#1d6b47] hover:underline dark:text-emerald-300">Explore all <ArrowRight className="h-4 w-4" /></button></header>
