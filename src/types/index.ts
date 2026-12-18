@@ -31,6 +31,8 @@ export interface Event {
   businessName: string;
   businessImage?: string;
   date: string;
+  /** RSVP remains open through this instant; stored as UTC ISO text. */
+  rsvpDeadlineAt?: string;
   time: string;
   location: string;
   neighborhood: string;

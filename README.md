@@ -50,7 +50,7 @@ The publishable Supabase key is designed for browser use; access is controlled b
 
 - **Explore:** searchable marketplace overview
 - **Places:** businesses, venues, and local services
-- **Events:** community gatherings with RSVPs and organizer attendee check-in
+- **Events:** community gatherings with RSVP closing times, owner-only removal, and organizer attendee check-in
 - **Work:** local, hybrid, and remote jobs or projects with applications
 - **Talent:** freelancer and skills directory
 - **Community:** discussions and member interactions

@@ -10,6 +10,12 @@ interface HostEventModalProps {
   onSuccess: (event: Event) => void;
 }
 
+const localDateAfter = (days: number) => {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+};
+
 export const HostEventModal: React.FC<HostEventModalProps> = ({
   businesses,
   onClose,
@@ -17,7 +23,8 @@ export const HostEventModal: React.FC<HostEventModalProps> = ({
 }) => {
   const [title, setTitle] = useState('');
   const [selectedBusinessId, setSelectedBusinessId] = useState(businesses[0]?.id || 'biz-1');
-  const [date, setDate] = useState('2026-11-12');
+  const [date, setDate] = useState(() => localDateAfter(7));
+  const [rsvpDeadlineDate, setRsvpDeadlineDate] = useState(() => localDateAfter(7));
   const [time, setTime] = useState('5:00 PM - 7:00 PM');
   const [category, setCategory] = useState<Event['category']>('Workshop');
   const [location, setLocation] = useState('142 Elmwood Ave (Patio)');
@@ -48,6 +55,7 @@ export const HostEventModal: React.FC<HostEventModalProps> = ({
           businessName: selectedBiz?.name || 'Community Host',
           businessImage: selectedBiz?.image,
           date,
+          rsvpDeadlineAt: new Date(`${rsvpDeadlineDate}T23:59:59`).toISOString(),
           time,
           category,
           location: location || selectedBiz?.address || 'Community venue',
@@ -134,8 +142,12 @@ export const HostEventModal: React.FC<HostEventModalProps> = ({
               <input
                 type="date"
                 required
+                min={localDateAfter(0)}
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  if (rsvpDeadlineDate > e.target.value) setRsvpDeadlineDate(e.target.value);
+                }}
                 className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
@@ -150,6 +162,20 @@ export const HostEventModal: React.FC<HostEventModalProps> = ({
                 className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">RSVP open until *</label>
+            <input
+              type="date"
+              required
+              min={localDateAfter(0)}
+              max={date}
+              value={rsvpDeadlineDate}
+              onChange={(e) => setRsvpDeadlineDate(e.target.value)}
+              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">People can RSVP until 11:59 PM on this date, using your local time.</p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

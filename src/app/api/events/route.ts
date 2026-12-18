@@ -23,6 +23,11 @@ export async function POST(request: NextRequest) {
     if (!body.title || !body.date) {
       return NextResponse.json({ success: false, error: 'Title, host business, and date are required' }, { status: 400 });
     }
+    const rsvpDeadlineAt = typeof body.rsvpDeadlineAt === 'string' ? body.rsvpDeadlineAt : '';
+    const deadlineTimestamp = Date.parse(rsvpDeadlineAt);
+    if (!Number.isFinite(deadlineTimestamp) || deadlineTimestamp <= Date.now()) {
+      return NextResponse.json({ success: false, error: 'Choose an RSVP closing date in the future.' }, { status: 400 });
+    }
 
     if (auth.context.profile.role === 'business_owner') {
       const { data: business, error } = await auth.context.supabase.from('marketplace_records').select('owner_id,data').eq('id', body.businessId).eq('kind', 'business').maybeSingle();
@@ -39,6 +44,7 @@ export async function POST(request: NextRequest) {
       businessName: body.businessName,
       businessImage: body.businessImage || undefined,
       date: body.date,
+      rsvpDeadlineAt: new Date(deadlineTimestamp).toISOString(),
       time: body.time || '6:00 PM - 8:00 PM',
       location: body.location || 'Local Venue',
       neighborhood: body.neighborhood || 'Community Area',

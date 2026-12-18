@@ -134,6 +134,10 @@ export async function rsvpEvent(eventId: string, userId: string) {
     const { error } = await supabase.from('record_interactions').delete().eq('record_id', eventId).eq('interaction_type', 'rsvp').eq('user_id', userId);
     if (error) throw error;
   } else {
+    const rsvpClosesAt = event.rsvpDeadlineAt ? Date.parse(event.rsvpDeadlineAt) : Date.parse(`${event.date}T23:59:59`);
+    if (rsvpClosesAt <= Date.now()) {
+      throw new Error('RSVPs for this event are closed.');
+    }
     const { error } = await supabase.from('record_interactions').insert({ record_id: eventId, interaction_type: 'rsvp', user_id: userId });
     if (error) throw error;
   }

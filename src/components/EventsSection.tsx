@@ -14,6 +14,7 @@ import {
   CircleCheck,
   LoaderCircle,
   UserRoundCheck,
+  Trash2,
 } from 'lucide-react';
 
 interface EventsSectionProps {
@@ -22,6 +23,7 @@ interface EventsSectionProps {
   onRsvp: (event: Event) => void;
   onSelectBusiness: (businessId: string) => void;
   onOpenHostEvent: () => void;
+  onDeleteEvent: (event: Event) => Promise<void>;
 }
 
 export const EventsSection: React.FC<EventsSectionProps> = ({
@@ -30,6 +32,7 @@ export const EventsSection: React.FC<EventsSectionProps> = ({
   onRsvp,
   onSelectBusiness,
   onOpenHostEvent,
+  onDeleteEvent,
 }) => {
   const [selectedFilter, setSelectedFilter] = useState<string>('All');
   const [search, setSearch] = useState<string>('');
@@ -38,6 +41,19 @@ export const EventsSection: React.FC<EventsSectionProps> = ({
   const [loadingAttendees, setLoadingAttendees] = useState<string | null>(null);
   const [updatingAttendee, setUpdatingAttendee] = useState<string | null>(null);
   const [attendeeMessage, setAttendeeMessage] = useState<{ eventId: string; text: string } | null>(null);
+  const [removeMessage, setRemoveMessage] = useState<{ eventId: string; text: string } | null>(null);
+  const [deletingEventId, setDeletingEventId] = useState<string | null>(null);
+
+  const removeEvent = async (event: Event) => {
+    if (!window.confirm(`Remove “${event.title}”? This will also remove its RSVPs and check-in records.`)) return;
+    setDeletingEventId(event.id);
+    setRemoveMessage(null);
+    try {
+      await onDeleteEvent(event);
+    } catch (error) {
+      setRemoveMessage({ eventId: event.id, text: error instanceof Error ? error.message : 'Could not remove this event.' });
+    } finally { setDeletingEventId(null); }
+  };
 
   const toggleAttendeeList = async (eventId: string) => {
     if (attendeeEventId === eventId) { setAttendeeEventId(null); return; }
@@ -172,6 +188,9 @@ export const EventsSection: React.FC<EventsSectionProps> = ({
         <div className="space-y-3">
           {filtered.map((evt) => {
             const isAttending = evt.attendees.includes(userId);
+            const defaultRsvpDeadline = Date.parse(`${evt.date}T23:59:59`);
+            const rsvpDeadline = evt.rsvpDeadlineAt ? Date.parse(evt.rsvpDeadlineAt) : defaultRsvpDeadline;
+            const rsvpIsClosed = rsvpDeadline <= Date.now();
             const dateObj = new Date(evt.date);
             const monthStr = dateObj.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
             const dayStr = dateObj.toLocaleDateString('en-US', { day: '2-digit' });
@@ -218,6 +237,7 @@ export const EventsSection: React.FC<EventsSectionProps> = ({
                       <span>•</span>
                       <span>{evt.location}</span>
                     </div>
+                    <p className="mt-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">RSVP {rsvpIsClosed ? 'closed' : 'open until'} {new Date(rsvpDeadline).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</p>
 
                     <p className="text-xs text-slate-600 dark:text-slate-300 mt-2 line-clamp-2 leading-relaxed">
                       {evt.description}
@@ -237,16 +257,25 @@ export const EventsSection: React.FC<EventsSectionProps> = ({
 
                   <button
                     onClick={() => onRsvp(evt)}
+                    disabled={rsvpIsClosed && !isAttending}
                     className={`px-4 py-2 rounded-full text-xs font-bold transition-all shadow-xs ${
                       isAttending
                         ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300'
-                        : 'bg-[#057642] hover:bg-[#046237] text-white'
+                        : rsvpIsClosed ? 'cursor-not-allowed bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500' : 'bg-[#057642] hover:bg-[#046237] text-white'
                     }`}
                   >
-                    {isAttending ? 'Attending ✓' : 'RSVP Free'}
+                    {isAttending ? 'Attending ✓' : rsvpIsClosed ? 'RSVP closed' : 'RSVP Free'}
                   </button>
                 </div>
                 </div>
+                {evt.isOrganizer && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-700">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Your event</p>
+                  <button type="button" disabled={deletingEventId === evt.id} onClick={() => void removeEvent(evt)} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900/60 dark:text-rose-300 dark:hover:bg-rose-950/30">
+                    {deletingEventId === evt.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                    Remove event
+                  </button>
+                  {removeMessage?.eventId === evt.id && <p role="alert" className="w-full rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{removeMessage.text}</p>}
+                </div>}
                 {evt.isOrganizer && <section className="border-t border-slate-100 pt-3 dark:border-slate-700">
                   <button type="button" onClick={() => void toggleAttendeeList(evt.id)} aria-expanded={attendeeEventId === evt.id} className="inline-flex items-center gap-2 rounded-xl border border-emerald-800/15 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-50 dark:border-emerald-300/20 dark:text-emerald-200 dark:hover:bg-white/[0.06]">
                     <UserRoundCheck className="h-4 w-4" />
